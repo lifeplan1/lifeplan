@@ -2846,15 +2846,17 @@ if(player){sel.value=player.munchiesRestaurant||"McDonald's";renderMunchies();}
 const key=n=>"lifeplanSlot"+n;
 const read=n=>{try{return JSON.parse(localStorage.getItem(key(n)));}catch(e){return null;}};
 const panels=[];
+// Tap twice to confirm: some phone and in-app browsers block confirm() boxes.
+const twice=b=>{if(b.dataset.sure)return true;const old=b.textContent;b.dataset.sure="1";b.textContent="Tap again to confirm";setTimeout(()=>{delete b.dataset.sure;b.textContent=old;},3000);return false;};
 function make(parent,canSave){const box=document.createElement("div");box.className="panel";panels.push({box,canSave});parent.append(box);}
 function draw(){panels.forEach(({box,canSave})=>{box.innerHTML="<h2>Saved lives</h2>";
 for(let n=1;n<=5;n++){const s=read(n),row=document.createElement("div");row.className="row";
 const t=document.createElement("span");t.textContent=s?n+". "+s.name+", age "+s.age+(s.deceased?" (died)":""):n+". Empty";
 const btns=document.createElement("span");
-const add=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;btns.append(b);};
-if(canSave)add("Save here",()=>{if(!player||(s&&!confirm("Replace the life in slot "+n+"?")))return;
+const add=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=()=>fn(b);btns.append(b);};
+if(canSave)add("Save here",b=>{if(!player||(s&&!twice(b)))return;
 try{localStorage.setItem(key(n),JSON.stringify(player));draw();alert("Saved to slot "+n+".");}catch(e){alert("Could not save in this browser.");}});
-if(s)add("Load",()=>{if(player&&!confirm("Load this life? Save your current one to a slot first if you want to keep it."))return;
+if(s)add("Load",b=>{if(player&&!twice(b))return;
 localStorage.setItem("lifepathSave",JSON.stringify(s));loadGame();draw();});
 row.append(t,btns);box.append(row);}});}
 make($("home"),true);make($("creation"),false);draw();
@@ -2862,13 +2864,13 @@ const fresh=document.createElement("button");fresh.type="button";fresh.textConte
 fresh.onclick=()=>{if(!player)return;
 let n=1;while(n<=5&&read(n)&&JSON.stringify(read(n))!==JSON.stringify(player))n++;
 if(n>5)return alert("All five slots are full. Tap Save here on the slot you want to replace with this life, then try again.");
-if(!confirm("Keep "+player.name+" in slot "+n+" and start a new life?"))return;
+if(!twice(fresh))return;
 try{localStorage.setItem(key(n),JSON.stringify(player));}catch(e){return alert("Could not save this life, so nothing was changed.");}
 location.reload();};
 $("ageButton").parentElement.append(fresh);
 })();
 </script>
-<meta name="lp-build" content="6">
+<meta name="lp-build" content="7">
 <script>
 (function(){
 const BUILD=Number(document.querySelector('meta[name="lp-build"]').content);
