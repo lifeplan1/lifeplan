@@ -2794,7 +2794,54 @@ draw();pop.showModal();};
 if(player)updateAll();
 })();
 </script>
-<meta name="lp-build" content="2">
+<script>
+(function(){
+// Paste your two Supabase values between the quotes. Never use the secret key here.
+const CLOUD_URL="";
+const CLOUD_KEY="";
+const box=document.createElement("div");box.className="panel";
+box.innerHTML='<h2>Cloud save</h2><p class="small" id="cloudInfo"></p><button type="button" id="cloudUp">Save to cloud</button><button type="button" id="cloudDown">Load from cloud</button>';
+$("home").append(box);
+const first=document.createElement("button");first.type="button";first.textContent="Load from cloud";$("loadButton").after(first);
+const get=()=>localStorage.getItem("lpCloud");
+const info=()=>$("cloudInfo").textContent=get()?"Your save code: "+get()+". Keep it private. You need it on another device.":"Save once to get your private save code.";
+async function rpc(name,body){
+const r=await fetch(CLOUD_URL+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:CLOUD_KEY,"Content-Type":"application/json"},body:JSON.stringify(body)});
+if(!r.ok)throw new Error(r.status);const t=await r.text();return t?JSON.parse(t):null;}
+const ready=()=>CLOUD_URL&&CLOUD_KEY?true:(alert("Cloud save is not set up yet."),false);
+$("cloudUp").onclick=async()=>{if(!player||!ready())return;
+let code=get();if(!code)code=[...crypto.getRandomValues(new Uint8Array(20))].map(n=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n%32]).join("");
+try{await rpc("put_save",{p_code:code,p_data:player});localStorage.setItem("lpCloud",code);info();alert("Saved to the cloud.");}
+catch(e){alert("Cloud save failed. Check your connection and try again.");}};
+async function load(){if(!ready())return;
+const code=(prompt("Enter your save code:",get()||"")||"").trim().toUpperCase();if(!code)return;
+try{const data=await rpc("get_save",{p_code:code});if(!data)return alert("No save was found for that code.");
+if(!confirm("Replace the save on this device with your cloud save?"))return;
+localStorage.setItem("lifepathSave",JSON.stringify(data));localStorage.setItem("lpCloud",code);loadGame();info();}
+catch(e){alert("Could not load from the cloud.");}}
+$("cloudDown").onclick=load;first.onclick=load;info();
+})();
+</script>
+<script>
+(function(){
+const add={
+"Domino's":[["Mr Dominoes Chud Meal",14]],
+"Greggs":[["Sausage roll",2],["Steak bake",3],["Yum yum",1],["Meal deal",5]],
+"Nando's":[["Quarter chicken and chips",11],["Chicken wrap",9],["Chicken wings",7]],
+"Five Guys":[["Cheeseburger",11],["Cajun fries",6],["Milkshake",7]],
+"Taco Bell":[["Crunchy tacos",6],["Burrito",7],["Loaded nachos",5]],
+"Wagamama":[["Katsu curry",14],["Chicken ramen",13],["Gyoza",7]],
+"Local chippy":[["Fish and chips",10],["Chips and gravy",4],["Battered sausage",3]]
+};
+const sel=$("munchiesRestaurant");
+for(const [place,items] of Object.entries(add)){
+if(munchieMenus[place])munchieMenus[place].unshift(...items);
+else{munchieMenus[place]=items;sel.append(new Option(place,place));}
+}
+if(player){sel.value=player.munchiesRestaurant||"McDonald's";renderMunchies();}
+})();
+</script>
+<meta name="lp-build" content="4">
 <script>
 (function(){
 const BUILD=Number(document.querySelector('meta[name="lp-build"]').content);
