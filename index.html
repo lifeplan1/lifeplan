@@ -2740,7 +2740,61 @@ if(player!==old&&club){player.footballClub={...club,lastAge:-1,sponsorAge:-1};ad
 document.addEventListener("click",e=>{if(e.target===$("ageButton"))setTimeout(()=>{if(player&&player.deceased)deathScreen();},0);},true);
 })();
 </script>
-<meta name="lp-build" content="1">
+<style>#escMap{display:grid;grid-template-columns:repeat(6,44px);gap:3px;justify-content:center;margin:10px 0}#escMap i{height:44px;border-radius:6px;background:#26344a;display:grid;place-items:center;font-style:normal;font-size:1.3rem}#escMap i.red{background:#7f2d35}</style>
+<script>
+(function(){
+// Jobs
+[["Dog walker",14,"Part-time",20,2000],["Lifeguard",16,"Part-time",45,5200],["Barista",16,"Part-time",48,9000],["Delivery driver",18,"Full-time",85,23000],["Bricklayer",18,"Full-time",110,28000],["Electrician",19,"Full-time",135,34000],["Chef",18,"Full-time",105,29000],["Firefighter",18,"Full-time",125,33000],["Nurse",21,"Full-time",140,35000],["Teacher",22,"Full-time",145,36000],["Game developer",21,"Full-time",170,42000],["Architect",25,"Full-time",210,52000],["Pilot",23,"Full-time",260,70000],["Surgeon",28,"Full-time",380,110000]].forEach(([name,minAge,type,pay,annualPay])=>{if(!availableJobs.some(j=>j.name===name))availableJobs.push({name,minAge,type,pay,annualPay});});
+const el=(t,x)=>{const n=document.createElement(t);n.textContent=x;return n;};
+const stat=(k,v)=>{player[k]=Math.max(0,Math.min(100,(player[k]??50)+v));};
+// Fights
+const btn=el("button","Fight them");btn.type="button";$("rivalChallengeButton").after(btn);
+btn.onclick=()=>{const r=selectedRival;if(!r)return;closeRivalPopup();
+if(player.age<13)return alert("You are too young to fight. Try talking it out.");
+if(r.foughtAt===player.age)return alert("You have already fought "+r.name+" this year.");
+r.foughtAt=player.age;let you=100,them=100,guard=false,over=false;const pop=$("lpPop");
+function finish(win,text){over=true;stat("popularity",win?6:-4);stat("happiness",win?5:-7);stat("health",-Math.round((100-you)/6));r.relationship=Math.max(0,(r.relationship??30)-10);
+if(player.age>=18&&Math.random()<.2){player.money=Math.max(0,player.money-200);stat("reputation",-6);text+=" The police fined you £200.";}
+addEvent(text);updateAll();saveGame();const ok=el("button","Continue");ok.onclick=()=>pop.close();pop.replaceChildren(el("p",text),ok);}
+function turn(move){let msg;guard=false;
+if(move==="walk")return finish(false,"You backed out of the fight with "+r.name+".");
+if(move==="block"){guard=true;you=Math.min(100,you+8);msg="You cover up and catch your breath.";}
+else{const [hit,dmg]=move==="quick"?[.8,18]:[.45,40];if(Math.random()<hit){them-=dmg;msg="Your "+move+" punch lands.";}else msg="You miss.";}
+if(them<=0)return finish(true,"You won the fight with "+r.name+".");
+if(Math.random()<.7){you-=Math.round((14+Math.random()*16)*(guard?.3:1));msg+=" "+r.name+" hits back.";}
+if(you<=0)return finish(false,r.name+" won the fight.");draw(msg);}
+function draw(msg){pop.replaceChildren(el("h2","Fight: "+r.name),el("p",msg),el("p","You "+you+"  |  "+r.name+" "+them));
+[["quick","Quick punch (safer)"],["heavy","Heavy punch (risky)"],["block","Block and recover"],["walk","Walk away"]].forEach(([m,t])=>{const b=el("button",t);b.onclick=()=>turn(m);pop.append(b);});}
+pop.addEventListener("close",()=>{if(!over)finish(false,"You left the fight with "+r.name+"."),over=true;},{once:true});
+draw("Choose your move.");pop.showModal();};
+// Escape
+window.startEscapeChallenge=function(){
+if(!player||((player.incarcerationYears||0)<=0&&!player.lifeSentence)||player.escapeAttemptedYear===player.age)return;
+player.escapeAttemptedYear=player.age;saveGame();
+let x=0,y=5,key=false,moves=24,over=false;const kx=1+Math.floor(Math.random()*5),pop=$("lpPop");
+const guards=[1,2,4].map(row=>({x:1+Math.floor(Math.random()*4),y:row,d:Math.random()<.5?1:-1}));
+const seen=()=>guards.some(g=>g.y===y&&(g.x===x||g.x+g.d===x));
+function end(won){over=true;let text;
+if(won){player.incarcerationYears=0;player.incarcerationType=null;player.lifeSentence=false;stat("reputation",-18);text="You slipped past the guards and escaped custody.";}
+else{if(!player.lifeSentence)player.incarcerationYears+=2;player.caughtCrimeCount=(player.caughtCrimeCount||0)+1;stat("reputation",-8);text="The escape failed. Your sentence has been extended where possible.";}
+addEvent(text);updateAll();saveGame();const ok=el("button","Continue");ok.onclick=()=>pop.close();pop.replaceChildren(el("p",text),ok);}
+function step(dx,dy){x=Math.max(0,Math.min(5,x+dx));y=Math.max(0,Math.min(5,y+dy));moves--;
+if(seen())return end(false);
+guards.forEach(g=>{if(g.x+g.d<0||g.x+g.d>5)g.d*=-1;g.x+=g.d;});
+if(seen())return end(false);
+if(x===kx&&y===3)key=true;
+if(key&&x===5&&y===0)return end(true);
+if(moves<=0)return end(false);draw();}
+function draw(){const map=el("div","");map.id="escMap";
+for(let r=0;r<6;r++)for(let c=0;c<6;c++){const g=guards.find(g=>g.x===c&&g.y===r);const i=el("i",c===x&&r===y?"🙂":g?(g.d>0?"▶":"◀"):!key&&c===kx&&r===3?"🔑":c===5&&r===0?"🚪":"");if(g||guards.some(q=>q.y===r&&q.x+q.d===c))i.className="red";map.append(i);}
+pop.replaceChildren(el("h2","Escape"),el("p",(key?"Now reach the door.":"Grab the key, then reach the door.")+" Avoid red squares. Moves left: "+moves),map);
+[["Up",0,-1],["Left",-1,0],["Right",1,0],["Down",0,1],["Wait",0,0]].forEach(([t,dx,dy])=>{const b=el("button",t);b.onclick=()=>step(dx,dy);pop.append(b);});}
+pop.addEventListener("close",()=>{if(!over)end(false),over=true;},{once:true});
+draw();pop.showModal();};
+if(player)updateAll();
+})();
+</script>
+<meta name="lp-build" content="2">
 <script>
 (function(){
 const BUILD=Number(document.querySelector('meta[name="lp-build"]').content);
