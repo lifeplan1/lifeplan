@@ -3417,7 +3417,7 @@ $("game").append(dock);
 // menu search
 const find=el("input");find.placeholder="Find a screen";find.setAttribute("aria-label","Find a screen");
 document.querySelector("nav").prepend(find);
-find.oninput=()=>{const q=find.value.toLowerCase();document.querySelectorAll("nav [data-tab]").forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?"":"none");};
+find.oninput=()=>{const q=find.value.toLowerCase();document.querySelector("nav").classList.toggle("searching",!!q);document.querySelectorAll("nav [data-tab]").forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?"":"none");};
 // quiz-style mini games
 function quiz(title,qs,done){const pop=$("lpPop");let i=0,score=0;
 (function draw(){if(i===qs.length){const msg=done(score);updateAll();saveGame();const ok=el("button","Continue");ok.onclick=()=>pop.close();pop.replaceChildren(el("h2",title),el("p",msg),ok);return;}
@@ -3450,7 +3450,75 @@ base.apply(this,arguments);if(player)draw();};
 if(player)updateAll();
 })();
 </script>
-<meta name="lp-build" content="18">
+<style>
+:root{--bg:#12161d;--card:#1a2029;--line:#2a323e;--accent:#4cc38a;--muted:#9aa5b5}
+html body{background:var(--bg)!important}
+.panel,.panel:nth-of-type(n){border:1px solid var(--line)!important;border-top:1px solid var(--line)!important}
+.panel{padding:16px!important;margin-bottom:10px!important}
+button,button:nth-of-type(n){background:#252d39!important;border:1px solid #333d4b!important;color:#eef2f7!important;border-radius:10px!important}
+button:hover:not(:disabled){background:#2e3846!important}
+#ageButton,#startButton,.chips button.sel,nav button.on,nav:not(:has(.on)) button.active{background:var(--accent)!important;border-color:var(--accent)!important;color:#08150e!important}
+#game>.stats>.stat,#game>.stats>.stat:nth-child(n){background:var(--card)!important;color:var(--muted)!important}
+#game>.stats h2{color:#eef2f7!important}
+.event{border-left:2px solid var(--line)!important}
+#lpRes{border-color:var(--line)}
+#home .fold.shut{padding:12px 16px!important}
+#game .panel .stats{gap:8px!important;background:none!important}
+#game .panel .stats>div{border:1px solid var(--line)!important;border-radius:10px!important;padding:8px 12px!important;background:none!important}
+#menuToggle{display:none!important}
+#game .stats .bar{height:8px!important;padding:0!important;background:var(--line)!important;margin-top:8px}
+#game .stats .fill{height:8px!important;padding:0!important;background:var(--accent)!important}
+</style>
+
+<style>
+#ageBar{position:fixed;left:0;right:0;bottom:0;z-index:24;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bg)}
+#ageBar #ageButton{display:block;width:100%!important;max-width:856px;margin:0 auto!important;min-height:50px!important}
+body:has(#game:not(.hidden)){padding-bottom:96px!important}
+@media(max-width:999px){body:has(#game:not(.hidden)){padding-bottom:160px!important}
+#ageBar{bottom:calc(61px + env(safe-area-inset-bottom,0px));padding-bottom:8px}
+#toTop{bottom:calc(140px + env(safe-area-inset-bottom,0px))!important}}
+@media(min-width:1000px){#ageBar{left:220px}}
+</style>
+<script>
+(function(){
+// Age up is pinned at the bottom; Home keeps only stats and the diary
+const age=$("ageButton"),bar=document.createElement("div");bar.id="ageBar";bar.append(age);$("game").append(bar);
+[...$("dock").children].filter(b=>b.textContent.includes("Age up")).forEach(b=>b.remove());
+const home=$("home"),more=document.createElement("div");more.className="tab";more.id="extras";home.parentElement.append(more);
+const link=document.createElement("button");link.type="button";link.dataset.tab="extras";link.textContent="💾 Saves & goals";
+document.querySelector('nav [data-tab="home"]').after(link);
+link.onclick=()=>{document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t===more));scrollTo(0,0);};
+[...home.children].forEach(p=>{if(p.contains($("events")))return;
+const h=p.querySelector(":scope > h2");if(h&&h.textContent==="What happens next?")h.textContent="Save your life";more.append(p);});
+})();
+</script>
+<style>
+nav .nav-label{display:flex!important;justify-content:space-between;cursor:pointer;padding:10px 8px;margin:0!important;font-size:.9rem!important;background:none!important;border:0!important;min-height:44px!important;width:100%!important;text-align:left}
+nav .nav-label::after{content:"+"}nav .open-group .nav-label::after{content:"–"}
+nav .nav-group{margin:0!important;border-bottom:1px solid var(--line)!important}
+nav:not(.searching) .nav-group:not(.open-group) [data-tab]{display:none!important}
+</style>
+<script>
+(function(){
+// World economy now lives in Bank, and University in School
+[["university","school"],["worldEconomy","bank"]].forEach(([from,to])=>{const part=$(from);part.classList.remove("tab","active");$(to).append(part);});
+const nav=document.querySelector("nav"),btns={};
+nav.querySelectorAll("[data-tab]").forEach(b=>btns[b.dataset.tab]=b);
+["university","worldEconomy"].forEach(id=>{btns[id].remove();delete btns[id];});
+btns.school.textContent="School & University";btns.bank.textContent="Bank & Economy";
+const GROUPS=[["Main","home funZone extras achievements"],["People","social dating familyTab familyTree fighting fameRivals"],["School and work","school jobs retirement"],["Special careers","sportsCareer politicsCareer musicCareer policeCareer"],["Money and business","bank property marketplace suppliers footballClub creator"],["Life","cityLife everydayLife lifeEvents healthDrama lifestyle homeDesign vehicles worldTravel"],["Fun and risk","leisure gloryMunchies crime"]];
+const used=new Set();
+const groups=GROUPS.map(([name,ids])=>{const g=document.createElement("div");g.className="nav-group";const h=document.createElement("button");h.type="button";h.className="nav-label";h.textContent=name;g.append(h);
+ids.split(" ").forEach(id=>{if(btns[id]){g.append(btns[id]);used.add(id);}});
+h.onclick=()=>{const was=g.classList.contains("open-group");groups.forEach(x=>x.classList.remove("open-group"));if(!was)g.classList.add("open-group");};return g;});
+Object.keys(btns).filter(id=>!used.has(id)).forEach(id=>groups[5].append(btns[id]));
+nav.querySelectorAll(".nav-group").forEach(g=>g.remove());nav.append(...groups);groups[0].classList.add("open-group");
+// hide a group when the character is too young for everything in it
+const base=window.updateAll;window.updateAll=function(){base.apply(this,arguments);groups.forEach(g=>g.hidden=![...g.querySelectorAll("[data-tab]")].some(b=>!b.hidden));};
+if(player)updateAll();
+})();
+</script>
+<meta name="lp-build" content="21">
 <script>
 (function(){
 const BUILD=Number(document.querySelector('meta[name="lp-build"]').content);
