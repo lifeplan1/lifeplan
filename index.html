@@ -2280,7 +2280,7 @@ if(player.musicCareer&&player.musicCareer.earnings>0){player.money+=player.music
 if(player.sportsCareer&&player.sportsCareer.earnings>0&&player.job!=="Professional Athlete"){player.money+=player.sportsCareer.earnings;addEvent("Your sports career earned £"+player.sportsCareer.earnings.toLocaleString()+" this year.");}
 if(player.retired&&Number(player.pension)>0){player.money+=Number(player.pension);addEvent("You received your yearly retirement pension of £"+Number(player.pension).toLocaleString()+".");}
 if((player.properties||[]).length){
-let rentIncome=player.properties.reduce((sum,property)=>sum+(Number(property.rent)||Math.round((Number(property.price)||0)*0.04)),0);
+let rentIncome=player.properties.reduce((sum,property)=>sum+(property.use==="live"?0:1)*(Number(property.rent)||Math.round((Number(property.price)||0)*0.04)),0);
 if(rentIncome>0){player.money+=rentIncome;addEvent("Your properties collected £"+rentIncome.toLocaleString()+" in rent this year.");}
 }
 if((player.businesses||[]).length){
@@ -2671,6 +2671,13 @@ wallet:[13,90,"You find a wallet full of cash.",["Return it",["The owner gave yo
 filmed:[16,80,"A stranger films you having a bad day.",["Apologise",["People forgave you.",{reputation:2}]],["Ignore it",["It blew over.",{}],["It spread everywhere.",{reputation:-8}]],["Post your side",["The internet took your side.",{reputation:8}],["It made things worse.",{reputation:-10}]]],
 striker:[18,95,"Your best player demands to leave.",["Offer a £3,000 bonus",["They agreed to stay.",{funds:-3000}]],["Sell them",["The deal is done.",{fans:-8,sell:1}]],["Bench them",["The squad respected it.",{fans:3}],["The fans turned on you.",{fans:-12}]],()=>club()&&club().players.length>4],
 tickets:[18,95,"Fans protest about the cost of following your club.",["Lower ticket prices",["The fans cheered.",{fans:10,ticket:-5}]],["Meet the supporters",["They felt heard.",{fans:6}],["The meeting turned sour.",{fans:-5}]],["Stand firm",["The protest grew.",{fans:-10}]],()=>club()&&club().ticket>5],
+x0:[6,12,"You find a lost puppy.",["Take it home",["Your family helped find its owner, who was thrilled.",{happiness:8}]],["Leave it",["You kept thinking about it.",{happiness:-3}]]],
+x1:[8,16,"The school play needs a lead.",["Audition",["You brought the house down.",{happiness:8,reputation:3}]],["Stay backstage",["You painted great scenery.",{intelligence:3}]]],
+x2:[13,19,"Your exam is tomorrow.",["Revise all night",["It paid off.",{intelligence:6,health:-3}]],["Get some sleep",["You felt fresh.",{health:4}]]],
+x3:[18,60,"A stranger offers a ‘guaranteed’ investment.",["Put in £500",["It was a scam.",{money:-500}]],["Decline",["Good instinct.",{intelligence:2}]]],
+x4:[18,70,"Your neighbour’s music is shaking the walls.",["Knock politely",["They apologised.",{happiness:4}]],["Play yours louder",["The whole street complained.",{reputation:-5}]]],
+x5:[16,50,"A talent scout spots you singing.",["Give it a go",["People loved the clip.",{happiness:8,reputation:5}]],["Laugh it off",["You wonder what if.",{happiness:-2}]]],
+x6:[60,100,"Your old friends plan a reunion.",["Go",["It was a wonderful night.",{happiness:12}]],["Stay in",["A quiet one.",{health:2}]]],
 heir:[50,100,"Your grown-up child wants to help run the club.",["Give them a role",["The fans love the family touch.",{fans:8,happiness:8}]],["Make them earn it",["They started in the ticket office.",{happiness:3,reputation:3}]],["Refuse",["They were hurt.",{happiness:-8}]],()=>club()&&player.children.some(c=>c.age>=18)]
 };
 function apply(f){for(const k in f){const v=f[k],c=club();
@@ -2694,7 +2701,7 @@ if(!pop.open)pop.showModal();}
 function roll(){if(!player||player.deceased||pop.open)return;
 const due=(player.pending||[]).findIndex(p=>p.age<=player.age);
 if(due>=0)return show(player.pending.splice(due,1)[0].id);
-if(Math.random()>.65)return;
+if(Math.random()>.9)return;
 const pool=Object.keys(E).filter(k=>{const ev=E[k],cond=typeof ev.at(-1)==="function"?ev.at(-1):null;return k!=="repay"&&k!==player.lastPop&&player.age>=ev[0]&&player.age<=ev[1]&&(!cond||cond());});
 if(pool.length){player.lastPop=pool[Math.floor(Math.random()*pool.length)];show(player.lastPop);}}
 let before;const age=$("ageButton");
@@ -2966,7 +2973,484 @@ document.querySelectorAll(".panel>h2:first-child").forEach(h=>{const t=h.textCon
 if(player)updateAll();
 })();
 </script>
-<meta name="lp-build" content="10">
+<style>
+:root{--bg:#1d1140;--card:#2b1a5c;--line:#5a3fa8;--accent:#ffd23f;--muted:#cbbcf5}
+html body{background:linear-gradient(160deg,#1d1140,#0f2a5c) fixed!important}
+.panel{border-top:4px solid #ff5fa2!important}
+.panel:nth-of-type(3n+2){border-top-color:#31d0c6!important}.panel:nth-of-type(3n){border-top-color:#ffd23f!important}
+button{background:#5b3fd1!important;border-color:#7d63ee!important;border-radius:12px!important}
+button:hover:not(:disabled){background:#7253e6!important}
+#ageButton,#startButton{background:linear-gradient(90deg,#ff5fa2,#ffb23f)!important;border:0!important;color:#22103f!important;font-size:1.1rem!important}
+#game>.stats>.stat:nth-child(4n+1){background:#8a2f78!important}#game>.stats>.stat:nth-child(4n+2){background:#1d6f86!important}
+#game>.stats>.stat:nth-child(4n+3){background:#8a5a17!important}#game>.stats>.stat:nth-child(4n){background:#3d3aa8!important}
+#game>.stats>.stat,#game>.stats h2{color:#fff!important}
+.event{border-left:4px solid #31d0c6!important;padding-left:12px!important;margin-bottom:6px!important}
+#lpRes{background:var(--card);color:#fff;border:3px solid #31d0c6;border-radius:20px;padding:22px;width:min(380px,86vw);text-align:center}
+#lpRes.bad{border-color:#ff5d6c}#lpRes.good{border-color:#4be38a}#lpRes::backdrop{background:#000a}
+#lpRes .big{font-size:3rem}#lpRes button{width:100%}
+</style>
+<script>
+(function(){
+const add=window.addEvent;
+window.addEvent=m=>add("Age "+player.age+" · "+m);
+const res=document.createElement("dialog");res.id="lpRes";document.body.append(res);
+const el=(t,x,c)=>{const n=document.createElement(t);n.textContent=x;if(c)n.className=c;return n;};
+const NAMES={money:"Money",happiness:"Happiness",health:"Health",reputation:"Reputation",popularity:"Popularity",intelligence:"Smarts"};
+const snap=()=>({p:player,age:player.age,top:player.events[0],events:player.events.slice(),caught:player.caughtCrimeCount||0,jail:player.incarcerationYears||0,...Object.fromEntries(Object.keys(NAMES).map(k=>[k,Number(player[k])||0]))});
+document.addEventListener("click",e=>{
+const t=e.target.closest("button");
+if(!player||!t||t.closest("dialog,nav"))return;
+const was=snap(),crime=!!t.closest("#crime");
+setTimeout(()=>{
+if(player!==was.p||document.querySelector("dialog[open]"))return;
+const birthday=player.age>was.age;
+if(birthday){add("🎂 You turned "+player.age+"!");return;}
+const news=player.events.filter(m=>!was.events.includes(m));
+const changes=Object.keys(NAMES).map(k=>[k,(Number(player[k])||0)-was[k]]).filter(c=>c[1]);
+if(!news.length&&!changes.length)return;
+const caught=(player.caughtCrimeCount||0)>was.caught||(player.incarcerationYears||0)>was.jail;
+const score=changes.reduce((s,[k,d])=>s+(k==="money"?0:d),0)||(changes.find(c=>c[0]==="money")||[0,0])[1];
+let mood=score>0?"good":score<0?"bad":"",icon=mood==="good"?"🎉":mood==="bad"?"😬":"👍",title=mood==="good"?"Good move!":mood==="bad"?"That hurt":"Done";
+if(crime){mood=caught?"bad":"good";icon=caught?"🚓":"💰";title=caught?"Busted!":"You got away with it";}
+if(birthday){mood="good";icon="🎂";title="You are now "+player.age;}
+const ok=el("button","OK");ok.onclick=()=>res.close();
+res.className=mood;
+res.replaceChildren(el("div",icon,"big"),el("h2",title),...news.slice(0,3).map(m=>el("p",m.replace(/^Age \d+ · /,""))),
+...changes.map(([k,d])=>el("div",NAMES[k]+" "+(d>0?"+":"−")+(k==="money"?moneyText(Math.abs(d)):Math.abs(d)))),ok);
+res.showModal();},30);
+},true);
+})();
+</script>
+<script>
+(function(){
+const el=(t,x)=>{const n=document.createElement(t);n.textContent=x;return n;};
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const RIVALS=["Northgate Rovers","Harbour City","Redfield United","Ironbridge Town","Kingsmead Athletic","Oakham Wanderers","Saltmarsh FC"];
+const panel=id=>{const d=el("div","");d.className="panel";$(id).append(d);return d;};
+const hub=panel("footballClub"),goals=panel("home");
+const button=(parent,text,off,fn)=>{const b=el("button",text);b.type="button";b.disabled=off;b.onclick=fn;parent.append(b);};
+const done=()=>{updateAll();saveGame();};
+function cup(c){
+c.cupAge=player.age;saveGame();let round=0,over=false;const pop=$("lpPop");const names=["Round 1","Quarter-final","Semi-final","Final"];
+function finish(text){over=true;addEvent(text);done();const ok=el("button","Continue");ok.onclick=()=>pop.close();pop.replaceChildren(el("h2",text),ok);}
+function draw(last){const foe=RIVALS[rnd(0,6)],style=rnd(0,2);
+pop.replaceChildren(el("h2","🏆 "+names[round]+" v "+foe),el("p",last),el("p","Scout report: they like to "+["attack. A solid defence works well.","sit back. Go and attack them.","keep the ball. A balanced plan works well."][style]));
+[["Attack",1],["Balanced",2],["Defend",0]].forEach(([t,beats])=>button(pop,t,false,()=>{
+const avg=c.players.reduce((a,p)=>a+p.rating,0)/c.players.length;
+const chance=Math.max(.15,Math.min(.9,.45+(beats===style?.25:-.05)+(avg-60)/100-round*.05));
+if(Math.random()>chance){c.fans=Math.max(0,c.fans-3);return finish("Knocked out of the cup in the "+names[round].toLowerCase()+".");}
+const prize=2000*(round+1);c.funds+=prize;c.fans=Math.min(100,c.fans+4);round++;
+if(round===4){c.trophies++;c.cups=(c.cups||0)+1;return finish(c.name+" won the cup! 🏆");}
+draw("You won and earned "+moneyText(prize)+".");}));}
+pop.addEventListener("close",()=>{over=true;},{once:true});draw("Pick a game plan for each match.");pop.showModal();}
+function table(c){const pts=c.last.pts*2+rnd(0,6);
+c.table=[...RIVALS.map(n=>[n,rnd(10,58)]),[c.name,pts]].sort((a,b)=>b[1]-a[1]);
+c.pos=c.table.findIndex(r=>r[0]===c.name)+1;c.tableAge=c.lastAge;
+if(c.pos<=4){c.funds+=5000;c.fans=Math.min(100,c.fans+5);addEvent("Board target met: finished "+c.pos+" of 8. £5,000 bonus.");}
+else{c.fans=Math.max(0,c.fans-5);addEvent("Board target missed: finished "+c.pos+" of 8.");}}
+function drawHub(){const c=player.footballClub;hub.hidden=!c;if(!c)return;
+hub.replaceChildren(el("h2","Season hub"),el("p","Board target: finish in the top 4 of the table."));
+button(hub,c.cupAge===player.age?"Cup played this year":"Play the cup",c.cupAge===player.age,()=>cup(c));
+const lvl=c.academy||0;
+if(lvl<3)button(hub,(lvl?"Upgrade":"Open")+" youth academy: "+moneyText((lvl+1)*7000),c.funds<(lvl+1)*7000,()=>{c.funds-=(lvl+1)*7000;c.academy=lvl+1;addEvent("Youth academy level "+c.academy+" opened.");done();});
+if(lvl)button(hub,"Promote a graduate",c.gradAge===player.age,()=>{c.gradAge=player.age;const p={name:randomName(["Alfie","Jude","Harvey","Ellis","Reece","Kobe"])+" "+randomName(["Shaw","Okafor","Price","Doyle","Novak"]),rating:45+lvl*6+rnd(0,14),wage:900};c.players.push(p);addEvent(p.name+" (rated "+p.rating+") joined from the academy.");done();});
+(c.table||[]).forEach(([n,p],i)=>{const row=el("div","");row.className="row";const a=el("span",(i+1)+". "+n);if(n===c.name)a.style.cssText="color:#ffd23f;font-weight:700";row.append(a,el("b",p+" pts"));hub.append(row);});}
+const GOALS=[["Get a job",500,()=>player.job],["Save £10,000",1000,()=>player.money>=10000],["Have a child",1500,()=>(player.children||[]).length],["Own a football club",2000,()=>player.footballClub],["Win the cup",10000,()=>player.footballClub&&player.footballClub.cups],["Save £100,000",5000,()=>player.money>=100000],["Reach the Premier League",25000,()=>player.footballClub&&player.footballClub.division==="Premier League"],["Live to 80",5000,()=>player.age>=80]];
+function drawGoals(){const got=player.goals||[];
+goals.replaceChildren(el("h2","🎯 Life goals "+got.length+"/"+GOALS.length));
+GOALS.forEach(([t,r])=>{const row=el("div","");row.className="row";row.append(el("span",(got.includes(t)?"✅ ":"⬜ ")+t),el("small",moneyText(r)));goals.append(row);});}
+const base=window.updateAll;
+window.updateAll=function(){if(player){player.goals=player.goals||[];
+const c=player.footballClub;if(c&&c.last&&c.tableAge!==c.lastAge)table(c);
+GOALS.forEach(([t,r,met])=>{if(!player.goals.includes(t)&&met()){player.goals.push(t);player.money+=r;addEvent("🎯 Goal complete: "+t+". Reward "+moneyText(r)+".");}});}
+base.apply(this,arguments);if(player){drawHub();drawGoals();}};
+if(player)updateAll();
+})();
+</script>
+<script>
+(function(){
+const el=(t,x)=>{const n=document.createElement(t);n.textContent=x||"";return n;};
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const cl=v=>Math.max(0,Math.min(100,v));
+const gbp=n=>moneyText(Math.round(n));
+const MAX=10;
+const panel=(id,title)=>{const d=el("div");d.className="panel fold shut";d.addEventListener("click",e=>{if(e.target.tagName==="H2")d.classList.toggle("shut");});$(id).append(d);return d;};
+const fill=(p,title,...kids)=>p.replaceChildren(el("h2",title),...kids);
+const btn=(t,off,fn)=>{const b=el("button",t);b.type="button";b.disabled=off;b.onclick=()=>{fn();updateAll();saveGame();};return b;};
+const say=t=>addEvent(t);
+const top=el("div");top.className="panel";$("home").prepend(top);
+const office=panel("footballClub"),ground=panel("footballClub"),empire=panel("footballClub");
+const once=(c,k)=>c[k]===player.age;
+// energy
+window.addEventListener("click",e=>{const b=e.target.closest("button");if(!player||!b||b.closest("dialog,nav,.fold"))return;
+const tab=b.closest(".tab");if(!tab||!/^(school|university|social|dating|fighting|jobs|policeCareer|politicsCareer|sportsCareer|musicCareer|worldTravel|leisure|crime|creator|everydayLife)$/.test(tab.id))return;
+if((player.used||0)>=MAX){e.stopImmediatePropagation();e.preventDefault();return alert("Out of energy. Age up to recharge.");}
+player.used=(player.used||0)+1;setTimeout(()=>{updateAll();saveGame();},60);},true);
+// story choices
+const STORIES=[
+["invest",25,"A childhood friend wants £3,000 for a food truck.",3000,"The food truck is a hit. Your share is £9,000.",9000,"The food truck folded.",0],
+["past",20,"Someone from your past offers to bury an old secret for £2,000.",2000,"The secret stays buried.",0,"It came out anyway.",0],
+["mentor",30,"A young person asks you to fund their training for £1,500.",1500,"They made it big and thanked you publicly. Reputation soars.",0,"They gave up, but never forgot your kindness.",0]];
+function story(){const pop=$("lpPop");if(pop.open||document.querySelector("dialog[open]"))return false;
+const due=player.story;
+if(due&&player.age>=due.age){const s=STORIES.find(s=>s[0]===due.id),win=Math.random()<.6;player.story=null;
+if(win){player.money+=s[5];player.reputation=cl(player.reputation+8);}say(win?s[4]:s[6]);show(win?s[4]:s[6],[]);return true;}
+if(due||Math.random()>.2)return false;
+const s=STORIES.find(s=>player.age>=s[1]&&!(player.seenStories||[]).includes(s[0]));if(!s||player.money<s[3])return false;
+player.seenStories=[...(player.seenStories||[]),s[0]];
+show(s[2],[["Pay "+gbp(s[3]),()=>{player.money-=s[3];player.story={id:s[0],age:player.age+3};say("You said yes. Time will tell.");}],["Say no",()=>say("You turned them down.")]]);return true;
+function show(text,opts){pop.replaceChildren(el("h2","📖 Your story"),el("p",text));(opts.length?opts:[["Continue",()=>{}]]).forEach(([t,f])=>{const b=btn(t,false,f);const run=b.onclick;b.onclick=()=>{pop.close();run();};pop.append(b);});pop.showModal();}
+function noop(){}}
+// yearly
+function birthday(){const c=player.footballClub;player.used=0;
+const diff=player.money-(player.yearMoney??player.lastMoney??player.money);
+if(c){
+if((player.reputation||0)<30&&c.deal){c.deal=null;c.fans=cl(c.fans-8);say("A scandal cost "+c.name+" its sponsor.");}
+if((player.caughtCrimeCount||0)>(c.seenCaught||0)){c.fans=cl(c.fans-10);say("Fans are unhappy about your criminal headlines.");}c.seenCaught=player.caughtCrimeCount||0;
+if((player.popularity||0)>75){c.funds+=3000;say("Your fame brought the club £3,000.");}
+if(c.deal){const pay=c.deal==="safe"?6000:c.deal==="bonus"?((c.pos||9)<=4?14000:2000):rnd(0,16000);c.funds+=pay;say("Sponsor paid "+gbp(pay)+".");}
+const s=c.staff||{},plan=c.plan||"Skills";
+c.players.forEach(p=>{if(plan!=="Rest"&&Math.random()<(plan==="Skills"?.25:.15)+(s.coach?.25:0))p.rating=Math.min(92,p.rating+1);
+if(plan==="Skills"&&!s.medic&&Math.random()<.08){p.rating=Math.max(40,p.rating-3);say(p.name+" was injured in training.");}});
+if(plan==="Fitness")c.fans=cl(c.fans+2);if(plan==="Rest")c.fans=cl(c.fans+1);
+if(s.scout){const r=rnd(55,80);c.market=[{name:randomName(["Rafa Silva","Ben Osei","Kit Walsh","Luca Moretti"]),rating:r,fee:(r-45)*500,wage:r*35}];say("Your scout found a new target.");}}
+say("📋 Year review: your money "+(diff>=0?"up ":"down ")+gbp(Math.abs(diff))+(c?", club funds "+gbp(c.funds)+", fans "+c.fans+"%.":"."));player.yearMoney=player.money;}
+function drawClub(){const c=player.footballClub;[office,ground,empire].forEach(p=>p.hidden=!c);if(!c)return;
+c.staff=c.staff||{};c.legends=c.legends||[];c.kits=c.kits||["#d92d3a","#ffffff","#111111"];
+const staff=[["coach","Coach",6000],["scout","Scout",5000],["medic","Medical team",5000]].map(([k,n,cost])=>btn(c.staff[k]?"✅ "+n:"Hire "+n+": "+gbp(cost),c.staff[k]||c.funds<cost,()=>{c.funds-=cost;c.staff[k]=true;say(n+" joined the club.");}));
+const plan=el("select");["Skills","Fitness","Rest"].forEach(x=>plan.append(new Option("Training: "+x,x)));plan.value=c.plan||"Skills";plan.onchange=()=>{c.plan=plan.value;saveGame();};
+const deals=[["safe","Safe sponsor: £6,000 a year"],["bonus","Performance: £14,000 if top 4"],["risk","Gamble: £0 to £16,000"]].map(([k,t])=>btn((c.deal===k?"✅ ":"")+t,once(c,"dealAge"),()=>{c.dealAge=player.age;if(Math.random()<(k==="safe"?.95:.75)){c.deal=k;say("Sponsorship agreed.");}else say("Sponsor talks broke down.");}));
+const earn=(k,t,fn)=>btn(t,once(c,k),()=>{c[k]=player.age;fn();});
+fill(office,"Club office",...staff,plan,...deals,
+earn("ticketsAge","Sell season tickets",()=>{const n=c.fans*c.stadium*3*c.ticket*.3;c.funds+=Math.round(n);say("Season tickets raised "+gbp(n)+".");}),
+earn("merchAge","Run the club shop (shirts, scarves)",()=>{const n=c.fans*(20+c.reputation);c.funds+=n;say("The club shop made "+gbp(n)+".");}),
+earn("gigAge","Host a stadium concert",()=>{const n=c.stadium*rnd(1500,3500);c.funds+=n;c.fans=cl(c.fans+rnd(-5,4));say("The concert made "+gbp(n)+".");}),
+earn("derbyAge","Play the derby v Northgate Rovers",()=>{const avg=c.players.reduce((a,p)=>a+p.rating,0)/c.players.length,w=Math.random()<.5+(avg-60)/100;c.fans=cl(c.fans+(w?12:-10));if(w)c.derbies=(c.derbies||0)+1;say(w?"Derby won! The town is celebrating.":"Derby lost to Northgate Rovers.");}));
+const kits=c.kits.map((v,i)=>{const l=el("label",["Home","Away","Third"][i]+" kit "),inp=el("input");inp.type="color";inp.value=v;inp.onchange=()=>{c.kits[i]=inp.value;saveGame();};l.append(inp);return l;});
+const city=el("input");city.placeholder="New city";
+const w=c.women;
+fill(ground,"Ground, kits and teams",...kits,el("p","Home city: "+(c.city||"Hometown")),city,
+btn("Relocate: £20,000",c.funds<20000,()=>{const v=city.value.trim();if(!v)return alert("Type a city first.");c.funds-=20000;c.city=v;c.fans=cl(c.fans-15);c.stadium++;say(c.name+" moved to "+v+".");}),
+btn("Build a new stadium: £150,000",c.newGround||c.funds<150000,()=>{c.funds-=150000;c.newGround=true;c.stadium=Math.max(20,c.stadium);c.fans=cl(c.fans+15);say("A brand new 6,000-seat stadium opened.");}),
+w?btn("Women’s team: play season ("+(w.trophies||0)+" titles)",once(w,"age"),()=>{w.age=player.age;const win=Math.random()<.3+c.training*.08;if(win){w.trophies=(w.trophies||0)+1;c.funds+=8000;c.fans=cl(c.fans+8);}else c.funds+=2000;say(win?"The women’s team won their league!":"The women’s team finished mid-table.");}):btn("Create a women’s team: £15,000",c.funds<15000,()=>{c.funds-=15000;c.women={trophies:0};say("Your women’s team was founded.");}));
+const value=Math.max(0,c.funds-c.debt+c.stadium*10000+c.players.reduce((a,p)=>a+(p.rating-45)*400,0));
+const others=player.otherClubs||[];
+const got=[["Derby winner",c.derbies],["Silverware",c.trophies],["Fan favourite",c.fans>=90],["Big ground",c.stadium>=10],["Club collector",others.length]].filter(a=>a[1]).map(a=>a[0]);
+const legend=c.players.map((p,i)=>btn("Retire "+p.name+" as a legend",c.players.length<=4||p.rating<65,()=>{c.players.splice(i,1);c.legends.push(p.name);c.fans=cl(c.fans+8);say(p.name+" is now a club legend.");}));
+const name=el("input");name.placeholder="New club name";
+fill(empire,"Legacy and ownership",el("p","Legends (rating 65+ can retire): "+(c.legends.join(", ")||"none yet")),...legend,el("p","Owner achievements: "+(got.join(", ")||"none yet")),name,
+btn("Found another club: £100,000",player.money<100000,()=>{const v=name.value.trim();if(!v)return alert("Type a name first.");player.money-=100000;player.otherClubs=[...others,c];
+player.footballClub={name:v,colour:c.colour,funds:10000,division:"Local League",points:0,season:1,trophies:0,reputation:10,stadium:1,training:1,players:c.players.slice(0,5).map((p,i)=>({name:randomName(["Sam","Jo","Max","Ash"])+" "+randomName(["Reed","Cole","Hart","Nash"]),rating:rnd(48,62),wage:800}))};say("You founded "+v+".");}),
+...(others.length?[btn("Switch to "+others[0].name,false,()=>{player.footballClub=others[0];player.otherClubs=[...others.slice(1),c];})]:[]),
+btn("Accept takeover: "+gbp(value),false,()=>{if(player.sure!==c.name){player.sure=c.name;return alert("Tap again to sell "+c.name+".");}player.money+=value;player.sure=null;player.footballClub=others[0]||null;player.otherClubs=others.slice(1);say("You sold "+c.name+" for "+gbp(value)+".");}));}
+function drawTop(){const a=player.age,used=player.used||0;
+const tip=a<5?"Age up to start your story.":a<16?"Study and make friends.":!player.job?"Find a job in the Jobs tab.":!player.footballClub?"Save £25,000 and start a club.":"Play your season, then run the club office.";
+const box=btn("🎁 Open this year’s mystery box",player.boxAge===a,()=>{player.boxAge=a;const [t,m,h]=[["You found £250 in an old coat.",250,3],["A scratch card won £1,000!",1000,8],["An empty box. Classic.",0,-2],["A surprise party!",0,12],["A parking fine: £60.",-60,-4]][rnd(0,4)];player.money=Math.max(0,player.money+m);player.happiness=cl(player.happiness+h);say("🎁 "+t);alert(t);});
+top.replaceChildren(el("h2","⚡ Energy "+Math.max(0,MAX-used)+"/"+MAX),el("p","Next step: "+tip),box);
+const min={bank:16,worldEconomy:16,property:18,policeCareer:18,politicsCareer:18,footballClub:18,vehicles:17,crime:12,dating:16,retirement:50,suppliers:18,marketplace:13};
+document.querySelectorAll("nav [data-tab]").forEach(b=>{b.hidden=a<(min[b.dataset.tab]||0);});}
+const base=window.updateAll;
+window.updateAll=function(){let turned=false;
+if(player){if(player.seenAge===undefined||player.age<player.seenAge)player.seenAge=player.age;
+if(player.age>player.seenAge){player.seenAge=player.age;birthday();turned=true;}player.lastMoney=player.money;}
+base.apply(this,arguments);if(player){drawTop();drawClub();}
+if(turned)setTimeout(story,900);};
+if(player)updateAll();
+})();
+</script>
+<script>
+(function(){
+const el=(t,x)=>{const n=document.createElement(t);n.textContent=x||"";return n;};
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[rnd(0,a.length-1)],cl=v=>Math.max(0,Math.min(100,v));
+const say=t=>addEvent(t),record=()=>(player.caughtCrimeCount||0)>0||(player.incarcerationYears||0)>0;
+const panel=(id,first)=>{const d=el("div");d.className="panel";$(id)[first?"prepend":"append"](d);return d;};
+const btn=(t,off,fn)=>{const b=el("button",t);b.type="button";b.disabled=off;b.onclick=()=>{fn();updateAll();saveGame();};return b;};
+const fill=(p,title,...k)=>p.replaceChildren(el("h2",title),...k);
+["Ireland","Spain","Italy","Portugal","Netherlands","Sweden","Norway","Poland","Greece","Turkey","Japan","South Korea","China","India","Pakistan","Philippines","Brazil","Argentina","Mexico","Colombia","Nigeria","Ghana","Egypt","South Africa","Kenya","Morocco","Jamaica","New Zealand","United Arab Emirates"].forEach(c=>{const s=$("country");if(![...s.options].some(o=>o.text===c))s.append(new Option(c,c));});
+window.addEventListener("click",e=>{const b=e.target.closest("button");if(player&&b&&b.textContent==="Adopt a child"&&record()){e.stopImmediatePropagation();alert("You cannot adopt with a criminal record.");}},true);
+const famous=panel("home",true),looks=panel("lifestyle"),hit=panel("crime"),fun=panel("leisure");
+function penalties(){const pop=$("lpPop");let n=0,goals=0;
+function draw(msg){pop.replaceChildren(el("h2","⚽ Penalty shootout"),el("p",msg),el("p","Scored "+goals+" of "+n));
+if(n===5){const win=goals*50;player.money+=win;player.happiness=cl(player.happiness+goals*2-4);say("You scored "+goals+"/5 penalties and won "+moneyText(win)+".");updateAll();saveGame();const ok=el("button","Continue");ok.onclick=()=>pop.close();return pop.append(ok);}
+["Left","Middle","Right"].forEach(side=>{const b=el("button",side);b.onclick=()=>{const k=pick(["Left","Middle","Right"]);n++;if(k!==side){goals++;draw("GOAL!");}else draw("Saved!");};pop.append(b);});}
+draw("Pick a side.");pop.showModal();}
+function contract(name,remove){const pop=$("lpPop");
+pop.replaceChildren(el("h2","Hire a hitman?"),el("p","Target: "+name+". Fee £10,000. He could be an undercover officer."));
+const go=btn("Hand over the money",player.money<10000,()=>{pop.close();player.money-=10000;
+const jail=(y,t)=>{player.incarcerationYears=(player.incarcerationYears||0)+y;player.incarcerationType="Prison";player.caughtCrimeCount=(player.caughtCrimeCount||0)+1;player.reputation=cl(player.reputation-40);say(t);alert(t);};
+if(Math.random()<.35)return jail(8,"The hitman was an undercover police officer. You were arrested.");
+remove();player.happiness=cl(player.happiness-20);
+if(Math.random()<.25)return jail(20,name+" was killed and police traced it back to you.");
+say(name+" has died. Police have no leads.");alert(name+" has died.");});
+const no=el("button","Walk away");no.onclick=()=>pop.close();pop.append(go,no);pop.showModal();}
+function draw(){const a=player.age,f=player.fame||0;
+famous.hidden=f<50;
+const act=(t,fn)=>btn(t,player.fameAct===a,()=>{player.fameAct=a;fn();});
+const bar=el("progress");bar.max=100;bar.value=f;bar.style.width="100%";
+fill(famous,"⭐ Fame "+f+"/100",bar,
+act("Do a TV interview",()=>{const ok=Math.random()<.75;player.fame=cl(f+(ok?8:-12));say(ok?"Your TV interview went down well.":"Your TV interview was a disaster.");}),
+act("Sign an advert deal",()=>{player.money+=f*200;say("An advert paid you "+moneyText(f*200)+".");}),
+act("Meet your fans",()=>{player.fame=cl(f+4);player.happiness=cl(player.happiness+8);say("You spent the day with fans.");}));
+fill(looks,"Plastic surgery (age 18+)",el("p","Looks: "+(player.looks??50)+"/100. One operation a year, with some risk."),
+...[["Skin treatment",800,6,.05],["Nose job",4000,14,.15],["Full makeover",15000,30,.25]].map(([n,c,g,r])=>btn(n+": "+moneyText(c),a<18||player.money<c||player.surgeryAge===a,()=>{player.surgeryAge=a;player.money-=c;const bad=Math.random()<r;player.looks=cl((player.looks??50)+(bad?-g:g));if(bad)player.health=cl(player.health-8);say(bad?n+" went wrong.":n+" was a success.");})));
+const targets=[];
+if(player.partner)targets.push([player.partner.name,()=>{player.partner=null;}]);
+(player.friends||[]).forEach(p=>{if(!(p.age<18))targets.push([p.name||p,()=>{player.friends=player.friends.filter(x=>x!==p);}]);});
+const sel=el("select");targets.forEach(([n],i)=>sel.append(new Option(n,i)));
+fill(hit,"Hitman (age 18+)",...(a<18||!targets.length?[el("p","No one to choose from.")]:[sel,btn("Arrange a hit",false,()=>contract(...targets[sel.value]))]));
+const pet=player.pet,h=player.hobbies=player.hobbies||{};
+const name=el("input");name.placeholder="Pet’s name";
+fill(fun,"Pets, hobbies and games",...(pet?[el("p","Your "+pet.kind+": "+pet.name),btn("Play with "+pet.name,pet.played===a,()=>{pet.played=a;player.happiness=cl(player.happiness+7);say("You played with "+pet.name+".");})]:[name,...["Dog","Cat","Parrot"].map(k=>btn("Get a "+k.toLowerCase()+": £200",player.money<200,()=>{player.money-=200;player.pet={kind:k.toLowerCase(),name:name.value.trim()||pick(["Biscuit","Milo","Luna"]),born:a};say("You got a "+k.toLowerCase()+" called "+player.pet.name+".");}))]),
+...["Cooking","Art","Fishing","Gaming","Guitar"].map(k=>btn("Practise "+k.toLowerCase()+" (level "+(h[k]||0)+")",(h[k]||0)>=10,()=>{h[k]=(h[k]||0)+1;player.happiness=cl(player.happiness+2);if(h[k]===10){player.money+=2000;player.fame=cl(f+15);say("You mastered "+k.toLowerCase()+" and won £2,000.");}else say("You reached level "+h[k]+" in "+k.toLowerCase()+".");})),
+btn("Penalty shootout",a<6||player.penAge===a,()=>{player.penAge=a;penalties();}));}
+const NEWS=[["You found a tenner on the pavement.",{money:10}],["You caught a nasty cold.",{health:-4}],["A neighbour baked you a cake.",{happiness:5}],["Your bike was stolen.",{happiness:-6}],["You made a new friend at a party.",{happiness:6}],["You were in the local paper.",{fame:5}],["A seagull stole your chips.",{happiness:-2}],["You won a raffle.",{money:100,happiness:4}],["You twisted your ankle.",{health:-6}],["You read a brilliant book.",{intelligence:3}],["A video of you dancing went viral.",{fame:12}],["Your boiler broke.",{money:-250},18],["You got a surprise tax refund.",{money:400},18],["You slept really well all year.",{health:5}],["A stranger complimented you.",{happiness:4}],["You got lost on holiday and loved it.",{happiness:8}],["A power cut ruined your weekend.",{happiness:-3}],["You joined a quiz team.",{intelligence:2,happiness:3}]];
+function year(){for(let i=0;i<2;i++){const [t,fx,min]=pick(NEWS);if(player.age<(min||4))continue;for(const k in fx)player[k]=k==="money"?Math.max(0,player.money+fx[k]):cl((player[k]??(k==="fame"?0:50))+fx[k]);say(t);}
+const c=player.footballClub,g=(["Professional Athlete"].includes(player.job)?10:0)+(c&&c.division==="Premier League"?10:0)+(c&&c.cups?3:0)+((player.popularity||0)>75?4:0);
+if(g)player.fame=cl((player.fame||0)+g);
+if(player.pet&&player.age-player.pet.born>=14){say(player.pet.name+" passed away after a long life.");player.pet=null;}}
+window.addEventListener("click",e=>{const t=e.target.closest("button")?.closest(".tab");if(player&&t&&/^(musicCareer|sportsCareer|creator|politicsCareer)$/.test(t.id))player.fame=cl((player.fame||0)+2);},true);
+const base=window.updateAll;
+window.updateAll=function(){if(player){
+if(player.newsAge===undefined||player.age<player.newsAge)player.newsAge=player.age;
+if(player.age>player.newsAge){player.newsAge=player.age;year();}
+const n=player.caughtCrimeCount||0,job=availableJobs.find(j=>j.name===player.job);
+if(player.job&&(n>(player.jobCaught??n)||(record()&&(/Police/.test(player.job)||job&&job.annualPay>25000)))){say("Your criminal record cost you your job as "+player.job+".");player.job=null;}
+player.jobCaught=n;}
+base.apply(this,arguments);if(player)draw();};
+if(player)updateAll();
+})();
+</script>
+<script>
+(function(){
+const el=(t,x)=>{const n=document.createElement(t);n.textContent=x||"";return n;};
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[rnd(0,a.length-1)],cl=v=>Math.max(0,Math.min(100,v)),gbp=n=>moneyText(n);
+const say=t=>addEvent(t),tell=t=>{say(t);alert(t);},stat=(k,v)=>player[k]=cl((player[k]??(k==="fame"?0:50))+v);
+const once=k=>(player.x||(player.x={}))[k]===player.age,use=k=>player.x[k]=player.age;
+const panel=(tab,title)=>{const d=el("div");d.className="panel fold shut";d.addEventListener("click",e=>{if(e.target.tagName==="H2")d.classList.toggle("shut");});$(tab).append(d);d.title_=title;return d;};
+const fill=(p,...k)=>p.replaceChildren(el("h2",p.title_),...k);
+const btn=(t,off,fn)=>{const b=el("button",t);b.type="button";b.disabled=off;b.onclick=()=>{fn();updateAll();saveGame();};return b;};
+const pay=n=>{if(player.money<n){alert("You need "+gbp(n)+".");return false;}player.money-=n;return true;};
+const homes=panel("property","🏠 Your homes"),appeal=panel("crime","⚖️ Appeal your sentence"),adventure=panel("leisure","🎭 Adventures"),collect=panel("leisure","🏆 Collections, records and challenges"),mansion=panel("lifestyle","🏰 Mansion and heirlooms");
+const WEEK=Math.floor((Date.now()/864e5+3)/7);
+const weekly=el("button","Start this week’s seeded life");weekly.type="button";$("startButton").after(weekly);
+weekly.onclick=()=>{startGame();if(!$("name").value.trim()||!$("surname").value.trim())return;let s=WEEK;const r=n=>(s=(s*16807+7)%2147483647)%n;
+Object.assign(player,{weekly:WEEK,money:r(5000),happiness:40+r(50),health:50+r(50),intelligence:30+r(60),looks:30+r(60)});updateAll();saveGame();};
+function show(title,text,opts){const pop=$("lpPop");pop.replaceChildren(el("h2",title),el("p",text));opts.forEach(([t,fn])=>{const b=el("button",t);b.onclick=()=>{pop.close();fn();updateAll();saveGame();};pop.append(b);});if(!pop.open)pop.showModal();}
+function reality(round,score){if(round>3){const win=Math.random()*10<score;if(win){player.money+=50000;stat("fame",30);tell("You won the reality show and £50,000!");}else{stat("fame",10);tell("You finished as a runner-up.");}updateAll();return saveGame();}
+const go=(p,g)=>()=>setTimeout(()=>{if(Math.random()<p)reality(round+1,score+g);else{stat("fame",5);tell("The public voted you out in week "+round+".");}},60);
+show("📺 Reality TV, week "+round,"How will you play it?",[["Make an alliance",go(.85,1)],["Stir up drama",go(.55,3)],["Be yourself",go(.75,2)]]);}
+const ITEMS=["Signed football","Vintage sticker","Classic car badge","Old painting","Gold coin","Moon rock","Film prop","Rare vinyl"];
+const find=()=>{const i=pick(ITEMS);player.items=player.items||[];if(!player.items.includes(i))player.items.push(i);return i;};
+const ROOMS=[["Swimming pool",30000],["Games room",15000],["Home cinema",25000],["Private zoo",120000],["Five-a-side pitch",40000]];
+const CH=[["Homeless to millionaire",100000,()=>player.money>=1e6,()=>{player.money=0;player.job=null;player.properties=[];}],["Premier League before 40",250000,()=>player.age<40&&player.footballClub&&player.footballClub.division==="Premier League",()=>{}]];
+function draw(){const a=player.age,x=player.x||(player.x={});
+const props=player.properties||[];
+fill(homes,...(props.length?props.flatMap(p=>[el("p",p.name+": "+(p.use==="live"?"you live here":"rented out")),btn(p.use==="live"?"Rent it out":"Live here",false,()=>{const live=p.use!=="live";props.forEach(q=>{if(live)q.use="rent";});p.use=live?"live":"rent";say(live?"You moved into "+p.name+".":"You rented out "+p.name+".");})]):[el("p","Buy a property to choose whether to live in it or rent it out.")]));
+const jailed=(player.incarcerationYears||0)>0||player.lifeSentence;
+appeal.hidden=!jailed;
+if(jailed)fill(appeal,el("p","One appeal a year. Legal fee £2,000."),btn("Appeal",once("appeal"),()=>{if(!pay(2000))return;use("appeal");const r=Math.random();if(r<.2){player.incarcerationYears=0;player.lifeSentence=false;player.incarcerationType=null;tell("Appeal won. You are free.");}else if(r<.5){if(player.lifeSentence){player.lifeSentence=false;player.incarcerationYears=15;}else player.incarcerationYears=Math.ceil(player.incarcerationYears/2);tell("Your sentence was reduced.");}else tell("Your appeal was rejected.");}));
+const n=player.nemesis;
+fill(adventure,el("p",player.secret?"Secret singer: "+player.secret+" gigs played":"A double life awaits (16+)."),
+btn("Play a masked gig",a<16||once("gig"),()=>{use("gig");player.secret=(player.secret||0)+1;const m=rnd(200,1500);player.money+=m;if(Math.random()<.12){stat("fame",30);stat("reputation",-5);player.secret=0;tell("Your secret identity was exposed!");}else tell("The masked gig earned "+gbp(m)+".");}),
+btn("Join a reality show",a<18||once("tv"),()=>{use("tv");setTimeout(()=>reality(1,0),60);}),
+btn("Search for treasure ("+(player.map||0)+"/5 pieces): £500",a<10||once("map"),()=>{if(!pay(500))return;use("map");if(Math.random()<.5){player.map=(player.map||0)+1;if(player.map>=5){player.map=0;player.money+=100000;return tell("You found the treasure: £100,000!");}tell("You found a map piece in "+pick(["Egypt","Brazil","Japan","Norway"])+".");}else tell("Nothing but sand this time.");}),
+...(n?[el("p","Nemesis: "+n.name+" (strength "+n.power+")"),btn("Take on "+n.name,once("nem"),()=>{use("nem");if(Math.random()*100<50+((player.reputation||0)-n.power)/2){n.power-=25;stat("reputation",8);if(n.power<=0){player.nemesis=null;player.money+=10000;return tell("You defeated your nemesis for good.");}tell("You got the better of "+n.name+".");}else{n.power+=10;stat("happiness",-8);tell(n.name+" outsmarted you.");}})]:[]),
+btn("Scratch card: £5",a<18||player.money<5,()=>{player.money-=5;const r=Math.random(),w=r<.001?10000:r<.03?100:r<.2?10:0;player.money+=w;alert(w?"You won "+gbp(w):"No win.");}),
+btn("Bid on a storage unit: £600",a<18||once("unit"),()=>{if(!pay(600))return;use("unit");if(Math.random()<.3)tell("Inside: "+find()+"!");else{const v=rnd(0,1400);player.money+=v;tell("The contents sold for "+gbp(v)+".");}}));
+const records=player.records||[];
+fill(collect,el("p","Collection "+(player.items||[]).length+"/8: "+((player.items||[]).join(", ")||"empty")),btn("Hunt for a collectible: £100",once("hunt"),()=>{if(!pay(100))return;use("hunt");tell("You found: "+find()+".");}),
+el("p","World records: "+(records.join(", ")||"none")),...["Hot dog eating","Keepy-uppies","Longest moustache"].map(r=>btn("Attempt: "+r,a<10||once("rec")||records.includes(r),()=>{use("rec");if(Math.random()<.2){player.records=[...records,r];stat("fame",12);tell("New world record: "+r+"!");}else tell("You fell short of the record.");})),
+...CH.map(([t,prize,,start])=>btn((player.done||[]).includes(t)?"✅ "+t:player.challenge===t?"In progress: "+t:"Start challenge: "+t,a<18||!!player.challenge||(player.done||[]).includes(t),()=>{player.challenge=t;start();say("Challenge started: "+t+". Prize "+gbp(prize)+".");})),
+...(player.weekly?[el("p","Weekly life #"+player.weekly+" score: "+Math.round(player.money/1000+(player.fame||0)*10+a*5+records.length*100))]:[]));
+const rooms=player.rooms||[],home=(player.properties||[]).some(p=>p.use==="live"),heir=player.heirloom;
+fill(mansion,el("p",home?"Upgrade the home you live in.":"Live in a house you own to add rooms."),...ROOMS.map(([r,c])=>btn(rooms.includes(r)?"✅ "+r:r+": "+gbp(c),!home||rooms.includes(r)||player.money<c,()=>{player.money-=c;player.rooms=[...rooms,r];stat("happiness",10);say("You added a "+r.toLowerCase()+".");})),
+el("p","Family heirloom: "+(heir||"none")),...(heir?[]:["Lucky ring","Locked box","Cursed mirror"].map(h=>btn("Start passing down: "+h,a<18,()=>{player.heirloom=h;say("The "+h.toLowerCase()+" is now a family heirloom.");}))));}
+function birthday(){const h=(player.properties||[]).find(p=>p.use==="live");if(h)stat("happiness",3+(player.rooms||[]).length);
+if(!player.nemesis&&player.age>=12&&Math.random()<.12){player.nemesis={name:pick(["Victor Crane","Selena Voss","Damian Holt"]),power:50};say(player.nemesis.name+" has become your nemesis.");}
+else if(player.nemesis&&Math.random()<.4){const [t,k,v]=pick([["spread rumours about you","reputation",-7],["stole your thunder at work","happiness",-6],["bought a rival football club","happiness",-4]]);stat(k,v);say(player.nemesis.name+" "+t+".");}
+const r=Math.random();if(r<.004&&player.age>=18){player.money+=2e6;tell("You won the lottery: £2,000,000!");}else if(r<.01&&player.age>=18){stat("fame",35);tell("You were invited on a trip to space!");}else if(r<.018){stat("happiness",20);tell("You discovered a long-lost twin!");}
+if(player.heirloom==="Lucky ring")player.money+=200;if(player.heirloom==="Cursed mirror")stat("happiness",-3);
+if(player.heirloom==="Locked box"&&Math.random()<.03){player.heirloom=null;player.money+=30000;tell("The locked box finally opened: £30,000!");}}
+const base=window.updateAll;
+window.updateAll=function(){if(player){if(player.advAge===undefined||player.age<player.advAge)player.advAge=player.age;if(player.age>player.advAge){player.advAge=player.age;birthday();}
+const c=CH.find(c=>c[0]===player.challenge);if(c&&c[2]()){player.money+=c[1];player.done=[...(player.done||[]),c[0]];player.challenge=null;tell("Challenge complete: "+c[0]+"!");}}
+base.apply(this,arguments);if(player)draw();};
+const pass=window.switchToChild;window.switchToChild=function(i){const old=player;pass(i);if(player!==old){["heirloom","map","items","records","done","nemesis"].forEach(k=>{if(old[k]!==undefined)player[k]=old[k];});updateAll();saveGame();}};
+if(player)updateAll();
+})();
+</script>
+<style>
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.lcard{display:flex;gap:4px}.lcard button{margin:0!important}.lcard .do{flex:1;text-align:left}.lcard .fav{min-width:40px;padding:0!important}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}.chips button.sel{background:var(--accent)!important;color:#1d1140!important}
+html body.t-ocean{--bg:#06283d;--card:#0b3b57;--line:#1d6f8f;background:#06283d!important}
+html body.t-forest{--bg:#10261a;--card:#183826;--line:#2f6b47;background:#10261a!important}
+html body.t-black{--bg:#000;--card:#111;--line:#333;background:#000!important}
+html body.big{font-size:18px!important}body.tight .panel{padding:10px!important;margin-bottom:8px!important}
+#toTop{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:15}
+</style>
+<script>
+(function(){
+const el=(t,x,c)=>{const n=document.createElement(t);n.textContent=x||"";if(c)n.className=c;return n;};
+const cl=v=>Math.max(0,Math.min(100,v));
+// name:cost:min age
+const CATS={
+"🎨 Creative|intelligence":"Paint a portrait:20:5,Write a poem:0:7,Make pottery:35:8,Film a short movie:100:12,Design clothes:80:13,Draw a comic:5:6,Learn photography:60:10,Knit a scarf:10:8,Build a model:25:7,Compose a song:0:10",
+"⚽ Sport|health":"Five-a-side:10:6,Go swimming:5:4,Run a fun run:15:8,Try boxing class:25:13,Play tennis:12:7,Go skateboarding:0:7,Try rock climbing:30:10,Play golf:40:12,Cycle 50 miles:0:14,Run a marathon:50:18",
+"🌳 Outdoors|health":"Climb a tree:0:5,Go camping:40:8,Hike a mountain:20:10,Go fishing trip:25:8,Stargaze:0:5,Plant a garden:30:6,Go kayaking:45:12,Visit the beach:15:3,Birdwatch:0:6,Forage for berries:0:9",
+"🎉 Social|popularity":"Host a sleepover:20:8,Throw a party:150:16,Go to karaoke:30:16,Join a book club:10:12,Volunteer locally:0:12,Go to a festival:200:16,Have a barbecue:50:18,Go bowling:18:6,Try speed dating:25:18,Join a pub quiz:10:18",
+"🧠 Learning|intelligence":"Read a classic:8:9,Learn a language:60:6,Visit a museum:12:4,Solve a crossword:2:9,Learn to code:40:10,Play chess:0:6,Take a science class:70:8,Study history:0:8,Learn first aid:45:12,Watch a documentary:0:5",
+"😂 Silly|happiness":"Jump in puddles:0:2,Build a den:0:4,Prank a friend:2:8,Wear a banana suit:25:6,Enter a pie contest:10:10,Race shopping trolleys:0:16,Learn to juggle:8:7,Grow a giant pumpkin:15:8,Talk like a pirate:0:4,Start a sock collection:12:5",
+"✨ Self-care|looks":"Get a haircut:25:3,Have a spa day:120:18,Try yoga:12:10,Meditate:0:8,Whiten teeth:150:18,Buy a new outfit:90:10,Start skincare:35:13,Get a massage:60:18,Sleep in all weekend:0:5,Do a digital detox:0:12",
+"💎 Luxury|happiness":"Fine dining:200:18,Hot air balloon:350:12,Hire a yacht:5000:18,Drive a supercar:600:18,Front-row concert:400:14,Private jet trip:20000:18,Skydive:450:18,Buy a designer watch:3000:18,Ski holiday:1800:10,Swim with dolphins:250:8",
+"🤝 Good deeds|reputation":"Help a neighbour:0:6,Donate to charity:100:10,Adopt a tree:30:8,Clean up litter:0:6,Give blood:0:18,Sponsor a youth team:1000:18,Cook for the homeless:40:16,Read to the elderly:0:12,Raise money at school:0:8,Fund a playground:25000:18"};
+const THEMES=["Purple","Ocean","Forest","Black"];
+const ui=(()=>{try{return JSON.parse(localStorage.getItem("lpUI"))||{};}catch(e){return {};}})();ui.fav=ui.fav||[];
+const keep=()=>{try{localStorage.setItem("lpUI",JSON.stringify(ui));}catch(e){}};
+const tab=el("div","","tab");tab.id="funZone";$("leisure").parentElement.append(tab);
+const nav=el("button","🎈 Leisure");nav.type="button";nav.dataset.tab="funZone";
+const home=document.querySelector('nav [data-tab="home"]');home.after(nav);
+nav.onclick=()=>{document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t===tab));draw();};
+const head=el("div","","panel"),list=el("div","","panel");
+const search=el("input");search.placeholder="Search activities";search.oninput=()=>draw();
+const tools=el("div","","chips"),chips=el("div","","chips"),info=el("div");
+head.append(el("h2","🎈 Leisure"),info,search,chips,tools);tab.append(head,list);
+[...$("leisure").querySelectorAll(".panel")].filter(p=>!p.children.length).forEach(p=>tab.append(p));
+const all=Object.entries(CATS).flatMap(([k,v])=>{const [cat,stat]=k.split("|");return v.split(",").map(s=>{const [name,cost,age]=s.split(":");return{cat,stat,name,cost:+cost,age:+age};});});
+function play(a){player.used=(player.used||0)+1;player.money-=a.cost;player.acts=player.acts||{};player.acts[a.name]=player.age;player.actCount=(player.actCount||0)+1;
+const r=Math.random(),gain=a.cost>=1000?12:a.cost>=100?8:5,up=(k,v)=>player[k]=cl((player[k]??50)+v);
+if(r<.12){up("happiness",-4);addEvent(a.name+" did not go to plan.");}
+else{const great=r>.9;up(a.stat,great?gain*2:gain);if(a.stat!=="happiness")up("happiness",3);addEvent(a.name+(great?" was amazing!":" went well."));}
+if([10,25,50,100].includes(player.actCount)){player.money+=player.actCount*50;addEvent("🏅 "+player.actCount+" activities badge! Reward "+moneyText(player.actCount*50)+".");}
+updateAll();saveGame();}
+function chip(box,label,on,fn){const b=el("button",label,on?"sel":"");b.type="button";b.onclick=fn;box.append(b);}
+function style(){document.body.classList.remove("t-ocean","t-forest","t-black");if(ui.theme&&ui.theme!=="Purple")document.body.classList.add("t-"+ui.theme.toLowerCase());document.body.classList.toggle("big",!!ui.big);document.body.classList.toggle("tight",!!ui.tight);}
+const set=(k,v)=>{ui[k]=v;keep();style();draw();};
+function draw(){if(!player)return;const acts=player.acts||{},left=Math.max(0,10-(player.used||0)),q=search.value.toLowerCase(),cat=ui.cat||"All";
+const bar=el("progress");bar.max=all.length;bar.value=Object.keys(acts).length;bar.style.width="100%";
+info.replaceChildren(el("p","⚡ Energy "+left+"/10 · Tried "+Object.keys(acts).length+"/"+all.length),bar);
+chips.replaceChildren();["All","⭐ Favourites",...new Set(all.map(a=>a.cat))].forEach(c=>chip(chips,c,c===cat,()=>set("cat",c)));
+tools.replaceChildren();
+chip(tools,"🎲 Surprise me",false,()=>{const o=all.filter(a=>player.age>=a.age&&player.money>=a.cost&&acts[a.name]!==player.age);if(!left||!o.length)return alert("Nothing available. Age up to recharge.");play(o[Math.floor(Math.random()*o.length)]);});
+chip(tools,"Hide done",ui.hide,()=>set("hide",!ui.hide));chip(tools,"Big text",ui.big,()=>set("big",!ui.big));chip(tools,"Compact",ui.tight,()=>set("tight",!ui.tight));
+chip(tools,"Theme: "+(ui.theme||"Purple"),false,()=>set("theme",THEMES[(THEMES.indexOf(ui.theme||"Purple")+1)%4]));
+const shown=all.filter(a=>player.age>=a.age&&(cat==="All"||a.cat===cat||(cat==="⭐ Favourites"&&ui.fav.includes(a.name)))&&a.name.toLowerCase().includes(q)&&!(ui.hide&&acts[a.name]===player.age));
+const grid=el("div","","lgrid");
+shown.forEach(a=>{const card=el("div","","lcard"),done=acts[a.name]===player.age;
+const b=el("button",(done?"✅ ":"")+a.name+" · "+(a.cost?moneyText(a.cost):"Free"),"do");b.type="button";b.disabled=done||!left||player.money<a.cost;b.onclick=()=>play(a);
+const f=el("button",ui.fav.includes(a.name)?"★":"☆","fav");f.type="button";f.setAttribute("aria-label","Favourite "+a.name);f.onclick=()=>set("fav",ui.fav.includes(a.name)?ui.fav.filter(n=>n!==a.name):[...ui.fav,a.name]);
+card.append(b,f);grid.append(card);});
+list.replaceChildren(shown.length?grid:el("p","Nothing here yet. Age up or change the filter."));}
+const top=el("button","↑ Top");top.type="button";top.id="toTop";top.hidden=true;top.onclick=()=>scrollTo({top:0,behavior:"smooth"});document.body.append(top);
+addEventListener("scroll",()=>top.hidden=scrollY<500);
+const base=window.updateAll;window.updateAll=function(){base.apply(this,arguments);draw();};
+style();if(player)updateAll();
+})();
+</script>
+<script>
+(function(){
+// tab|min age|name:money:stat ...
+const D=`school|5|Run for class captain:0:p,Join the science fair:-10:i,Help tidy the library:0:r,Try out for the school play:0:p,Sell cakes at break:25:r
+university|18|Join a society:-30:p,Pull an all-night study session:0:i,Tutor a first-year:80:r,Enter a debate contest:0:i,Go to the graduation ball:-60:h
+social|12|Start a group chat:0:p,Send birthday cards:-8:r,Plan a day out:-25:h,Reconnect with an old friend:0:h,Host a film night:-15:p
+dating|18|Write a love letter:0:h,Plan a picnic date:-20:h,Take a dance class together:-40:h,Cook a candlelit dinner:-30:h,Refresh your dating photos:-50:l
+familyTab|6|Have a family game night:0:h,Visit relatives:-20:h,Make a family photo album:-15:h,Cook Sunday dinner:-25:r,Trace your family tree:-10:i
+jobs|16|Ask for extra shifts:250:e-,Attend a training course:-120:i,Organise the staff party:-40:p,Mentor a new starter:0:r,Pitch a bold idea:400:r?
+property|18|Repaint the walls:-150:h,Fit solar panels:-2000:r,Tidy the front garden:-60:r,Get a home valuation:-40:i,Rent out your parking space:300:p
+bank|16|Make a budget:0:i,Sell unwanted things:120:h,Open a charity jar:-50:r,Read the money pages:-5:i,Check for lost savings:90:h?
+policeCareer|18|Join a neighbourhood watch:0:r,Take a fitness test:0:e,Give a school safety talk:0:r,Train with the dog unit:0:p,Volunteer at a road safety day:0:r
+politicsCareer|18|Knock on doors:0:p,Write to the newspaper:0:f,Open a community fair:0:r,Join a televised debate:0:f?,Launch a petition:-20:p
+sportsCareer|10|Do extra training:0:e,Sign autographs:0:f,Coach local kids:0:r,Hire a nutritionist:-300:e,Play a charity match:0:p
+musicCareer|10|Busk in town:60:f,Record a demo:-200:f,Play an open mic:0:f?,Sell band shirts:180:p,Jam with friends:0:h
+worldTravel|18|Backpack for a month:-900:h,Take a sleeper train:-200:h,See the northern lights:-1200:h,Join a safari:-2500:i,Try street food:-40:h?
+footballClub|18|Run an open training day:0:x,Sell a matchday programme:1500:x,Visit a local hospital:0:x,Hold a fans’ forum:0:x?,Stage a legends match:4000:x
+cityLife|16|Explore a hidden market:-30:h,Take a ghost walk:-15:h,Join a rooftop yoga class:-20:e,Paint a community mural:0:r,Ride the night bus to nowhere:-5:h?
+everydayLife|8|Deep clean your room:0:h,Learn a new recipe:-15:i,Walk instead of riding:0:e,Do a good turn:0:r,Have an early night:0:e
+vehicles|17|Wash and wax your ride:-10:h,Take an advanced driving course:-200:i,Go on a road trip:-250:h,Show at a car meet:-30:p,Give friends a lift:0:r
+creator|13|Film a day in the life:0:f,Start a podcast:-80:f,Answer fan questions:0:p,Try a viral challenge:0:f?,Sell merch:220:p
+homeDesign|18|Build a reading nook:-120:i,Add houseplants:-45:e,Hang your own art:-20:h,Make a games corner:-350:h,Try a bold wallpaper:-90:h?
+healthDrama|12|Get a health check:-40:e,Visit the dentist:-50:l,Join a walking group:0:e,Talk to someone you trust:0:h,Cut back on screen time:0:e`;
+const STAT={h:"happiness",e:"health",i:"intelligence",r:"reputation",l:"looks",f:"fame",p:"popularity",x:"fans"};
+const el=(t,x)=>{const n=document.createElement(t);n.textContent=x||"";return n;};
+const cl=v=>Math.max(0,Math.min(100,v));
+const panels=D.split("\n").map(line=>{const [tab,age,list]=line.split("|");const box=el("div");box.className="panel fold shut";
+box.addEventListener("click",e=>{if(e.target.tagName==="H2")box.classList.toggle("shut");});if(!$(tab))return null;$(tab).append(box);
+return{tab,box,age:+age,items:list.split(",").map(s=>{const [name,money,code]=s.split(":");return{name,money:+money,stat:STAT[code[0]],tiring:code[1]==="-",risky:code[1]==="?"};})};}).filter(Boolean);
+function run(a,club){const c=club?player.footballClub:null;player.used=(player.used||0)+1;player.once=player.once||{};player.once[a.name]=player.age;
+if(a.money<0){if(c)c.funds+=a.money;else player.money+=a.money;}
+const bad=Math.random()<(a.risky?.35:.08);
+const bump=(k,v)=>{const o=k==="fans"?c:player;o[k]=cl((o[k]??(k==="fame"?0:50))+v);};
+if(bad){bump(a.stat,-5);addEvent(a.name+" did not go well.");}
+else{if(a.money>0){const pay=Math.round(a.money*(.6+Math.random()*.8));if(c)c.funds+=pay;else player.money+=pay;}
+bump(a.stat,a.tiring?-4:a.risky?12:6);addEvent(a.name+": done"+(a.risky?", and it was a big hit!":"."));}
+updateAll();saveGame();}
+function draw(){panels.forEach(({tab,box,age,items})=>{const club=tab==="footballClub";box.hidden=club&&!player.footballClub;if(box.hidden)return;
+const left=10-(player.used||0),done=player.once||{},grid=el("div");grid.className="lgrid";
+items.forEach(a=>{const funds=club?player.footballClub.funds:player.money,did=done[a.name]===player.age;
+const b=el("button",(did?"✅ ":"")+a.name+(a.money<0?" · "+moneyText(-a.money):a.money>0?" · earns money":""));b.type="button";
+b.disabled=did||left<=0||player.age<age||(a.money<0&&funds<-a.money);b.onclick=()=>run(a,club);grid.append(b);});
+box.replaceChildren(el("h2","✨ More to do"),el("p",player.age<age?"Unlocks at age "+age+".":"Once a year each. Energy left: "+Math.max(0,left)+"/10."),grid);});}
+const base=window.updateAll;window.updateAll=function(){base.apply(this,arguments);if(player)draw();};
+if(player)updateAll();
+})();
+</script>
+<style>
+#dock{display:none}
+@media(max-width:999px){body:has(#game:not(.hidden)){padding-bottom:90px!important}
+body:has(#game:not(.hidden)) #dock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:25;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line)}
+#dock button{flex:1;margin:0!important;min-width:0;padding:4px!important;font-size:.85rem!important}#toTop{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}}
+</style>
+<script>
+(function(){
+const el=(t,x)=>{const n=document.createElement(t);n.textContent=x||"";return n;};
+const cl=v=>Math.max(0,Math.min(100,v)),pick=a=>a[Math.floor(Math.random()*a.length)];
+const stat=(k,v)=>player[k]=cl((player[k]??50)+v);
+const panel=(tab,title,open)=>{const d=el("div");d.className="panel fold"+(open?"":" shut");d.addEventListener("click",e=>{if(e.target.tagName==="H2")d.classList.toggle("shut");});$(tab).append(d);d.t=title;return d;};
+const fill=(p,...k)=>p.replaceChildren(el("h2",p.t),...k);
+const btn=(t,off,fn)=>{const b=el("button",t);b.type="button";b.disabled=off;b.onclick=()=>{fn();updateAll();saveGame();};return b;};
+const once=k=>(player.y||(player.y={}))[k]===player.age,use=k=>player.y[k]=player.age;
+// phone dock
+const dock=el("div");dock.id="dock";
+const go=id=>{const b=document.querySelector('nav [data-tab="'+id+'"]');if(b){b.click();scrollTo(0,0);}};
+[["🏠 Home",()=>go("home")],["🎈 Leisure",()=>go("funZone")],["🎂 Age up",()=>$("ageButton").click()],["☰ Menu",()=>{$("menuToggle").click();scrollTo(0,0);}]].forEach(([t,fn])=>{const b=el("button",t);b.type="button";b.onclick=fn;dock.append(b);});
+$("game").append(dock);
+// menu search
+const find=el("input");find.placeholder="Find a screen";find.setAttribute("aria-label","Find a screen");
+document.querySelector("nav").prepend(find);
+find.oninput=()=>{const q=find.value.toLowerCase();document.querySelectorAll("nav [data-tab]").forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?"":"none");};
+// quiz-style mini games
+function quiz(title,qs,done){const pop=$("lpPop");let i=0,score=0;
+(function draw(){if(i===qs.length){const msg=done(score);updateAll();saveGame();const ok=el("button","Continue");ok.onclick=()=>pop.close();pop.replaceChildren(el("h2",title),el("p",msg),ok);return;}
+const [q,right,...wrong]=qs[i];pop.replaceChildren(el("h2",title),el("p",q));
+[right,...wrong].sort(()=>Math.random()-.5).forEach(a=>{const b=el("button",a);b.onclick=()=>{if(a===right)score++;i++;draw();};pop.append(b);});})();
+if(!pop.open)pop.showModal();}
+const some=a=>[...a].sort(()=>Math.random()-.5).slice(0,3);
+const INTERVIEW=[["Why do you want this job?","I can help the team and learn","I need somewhere to sit","No idea"],["A customer is upset. You…","Listen and try to fix it","Walk off","Argue back"],["You made a mistake. You…","Own up and put it right","Hide it","Blame a colleague"],["Your greatest strength?","I’m reliable","I nap well","I’m always right"],["You are running late. You…","Call ahead","Say nothing","Stay at home"]];
+const DRIVING=[["At a red light you…","Stop","Speed up","Sound the horn"],["Before changing lane you…","Check mirrors and blind spot","Close your eyes","Just turn"],["At a zebra crossing with someone waiting…","Stop and let them cross","Drive on","Flash and keep going"],["In fog you should…","Slow down","Drive faster","Turn lights off"],["Your phone rings while driving…","Ignore it","Answer in your hand","Text back"]];
+const KITCHEN=[["What makes bread rise?","Yeast","Salt","Vinegar"],["Main ingredient in guacamole?","Avocado","Pea pods","Kiwi"],["Which is cooked in boiling water?","Pasta","Ice cream","Lettuce"],["Meringue is made from…","Egg whites","Egg shells","Butter"],["Risotto is made with…","Rice","Oats","Lentils"]];
+const games=panel("home","🕹️ Challenges",true),people=panel("social","💞 Spend time with people",true),work=panel("jobs","📈 Promotion ladder",true),report=panel("home","📊 Life report card");
+function draw(){const a=player.age;
+fill(games,btn("Job interview",a<16||!!player.job||once("int"),()=>{use("int");setTimeout(()=>quiz("💼 Job interview",some(INTERVIEW),s=>{const bad=(player.caughtCrimeCount||0)>0;const jobs=availableJobs.filter(j=>a>=j.minAge&&(!bad||j.annualPay<=25000));if(s<2||!jobs.length)return "You did not get the job.";player.job=pick(jobs).name;addEvent("You were hired as "+player.job+".");return "You got the job: "+player.job+"!";}),60);}),
+btn(player.licence?"✅ Driving licence":"Driving test: £60",a<17||!!player.licence||player.money<60||once("drive"),()=>{use("drive");player.money-=60;setTimeout(()=>quiz("🚗 Driving test",some(DRIVING),s=>{if(s<3)return "You failed. Try again next year.";player.licence=true;addEvent("You passed your driving test!");return "You passed!";}),60);}),
+btn("Cooking challenge",a<10||once("cook"),()=>{use("cook");setTimeout(()=>quiz("🍳 Cooking challenge",some(KITCHEN),s=>{player.money+=s*40;stat("happiness",s*3-3);addEvent("Cooking challenge score: "+s+"/3.");return "You scored "+s+"/3 and won "+moneyText(s*40)+".";}),60);}));
+const list=[...(player.partner?[player.partner]:[]),...(player.children||[]),...(player.friends||[]).filter(p=>typeof p==="object")];
+fill(people,...(list.length?list.slice(0,10).map((p,i)=>{const row=el("div");const k="p"+i+p.name,v=p.relationship??50;
+const act=(t,cost,d,h,msg)=>btn(t,once(k)||player.money<cost,()=>{use(k);player.money-=cost;const oops=Math.random()<.12;p.relationship=cl(v+(oops?-8:d));stat("happiness",oops?-4:h);addEvent(oops?"Time with "+p.name+" ended in an argument.":msg+" "+p.name+".");});
+row.append(el("p",p.name+" · "+v+"/100"),act("Chat",0,6,3,"You had a good chat with"),act("Gift £50",50,12,4,"You gave a gift to"),act("Day out £150",150,20,10,"You had a great day out with"));return row;}):[el("p","Make friends, find a partner or start a family first.")]));
+const job=availableJobs.find(j=>j.name===player.job),lv=player.ladder&&player.ladder.job===player.job?player.ladder.level:0;
+fill(work,...(job?[el("p",job.name+": level "+lv+"/5. Each level adds a 5% yearly bonus."),btn("Work towards promotion",lv>=5||once("promo"),()=>{use("promo");if(Math.random()<.65){player.ladder={job:player.job,level:lv+1};stat("reputation",3);addEvent("Promoted to level "+(lv+1)+" as "+player.job+".");}else addEvent("No promotion this year.");})]:[el("p","Get a job to start climbing.")]));
+const sum=[["❤️ Health",player.health],["😊 Happiness",player.happiness],["🧠 Smarts",player.intelligence],["✨ Looks",player.looks],["🤝 Reputation",player.reputation]];
+const avg=sum.reduce((n,[,v])=>n+(Number(v)||0),0)/sum.length;
+fill(report,el("h3","Grade: "+(avg>=80?"A":avg>=65?"B":avg>=50?"C":avg>=35?"D":"E")),...sum.map(([t,v])=>{const l=el("label",t+" "+(v??50)),m=el("progress");m.max=100;m.value=v??50;m.style.width="100%";l.append(m);return l;}));}
+const base=window.updateAll;
+window.updateAll=function(){if(player){if(player.payAge===undefined||player.age<player.payAge)player.payAge=player.age;
+if(player.age>player.payAge){player.payAge=player.age;const l=player.ladder,j=availableJobs.find(j=>j.name===player.job);
+if(l&&j&&l.job===j.name){const n=Math.round(j.annualPay*l.level*.05);player.money+=n;addEvent("Promotion bonus: "+moneyText(n)+".");}}}
+base.apply(this,arguments);if(player)draw();};
+if(player)updateAll();
+})();
+</script>
+<meta name="lp-build" content="18">
 <script>
 (function(){
 const BUILD=Number(document.querySelector('meta[name="lp-build"]').content);
