@@ -1753,7 +1753,7 @@ if(player.age<18){box.textContent="Marriage unlocks at age 18.";return;}
 if(!player.partner){box.textContent="Build a relationship before proposing.";return;}
 const propose=document.createElement("button");propose.textContent="Propose to "+player.partner.name;
 propose.disabled=(player.partner.relationship||0)<75;
-propose.onclick=()=>{if(!player.partner||player.partner.relationship<75)return;player.married=true;player.marriageYears=0;addEvent("You and "+player.partner.name+" got married in a family celebration!");updateAll();saveGame();};
+propose.onclick=()=>{if(!player.partner||player.partner.relationship<75)return;player.married=true;player.marriageYears=0;addEvent("You and "+player.partner.name+" got married in a family celebration!");updateAll();saveGame();chooseSurname();};
 box.appendChild(propose);
 const note=document.createElement("p");note.className="small";note.textContent="Marriage is available from age 18 when your relationship is 75% or higher.";box.appendChild(note);
 }
@@ -2870,7 +2870,44 @@ location.reload();};
 $("ageButton").parentElement.append(fresh);
 })();
 </script>
-<meta name="lp-build" content="7">
+<script>
+function chooseSurname(){
+const p=player.partner,pop=$("lpPop");
+if(!p.name.includes(" ")){p.name+=" "+randomName(["Taylor","Morgan","Hughes","Bennett","Carter","Ellis"]);saveGame();}
+const theirs=p.name.split(" ").slice(1).join(" "),mine=player.surname||player.name.split(" ").slice(1).join(" ");
+const first=player.name.slice(0,player.name.length-mine.length).trim()||player.name;
+const el=(t,x)=>{const n=document.createElement(t);n.textContent=x;return n;};
+pop.replaceChildren(el("h2","Just married!"),el("p","Which last name will you use?"));
+const options=[["Keep "+mine,mine],["Take "+theirs,theirs]];
+if(mine!==theirs&&!mine.includes("-")&&!theirs.includes("-"))options.push(["Combine: "+mine+"-"+theirs,mine+"-"+theirs]);
+options.forEach(([label,last])=>{const b=el("button",label);b.onclick=()=>{player.surname=last;player.name=first+" "+last;addEvent("You are now known as "+player.name+".");updateAll();saveGame();pop.close();};pop.append(b);});
+pop.showModal();}
+</script>
+<script>
+(function(){
+const seen=new WeakMap(),base=window.updateAll;
+const count=()=>(player.children||[]).length;
+window.updateAll=function(){base.apply(this,arguments);if(!player)return;
+const before=seen.get(player);seen.set(player,count());
+if(before!==undefined&&count()>before)nameChild(player.children[count()-1]);};
+function nameChild(child){
+const last=n=>(n||"").trim().split(" ").slice(1).join(" ");
+const mine=player.surname||last(player.name),theirs=last(player.partner&&player.partner.name);
+const names=[...new Set([mine,theirs].filter(Boolean))];
+if(names.length===2&&!names.some(n=>n.includes("-")))names.push(names.join("-"));
+if(!names.length)return;
+const first=child.name,pop=$("lpPop");if(pop.open)return;
+const set=n=>{child.name=first+" "+n;child.surname=n;base();saveGame();};
+set(names[0]);if(names.length<2)return;
+const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e;};
+pop.replaceChildren(el("h2","Welcome, "+first+"!"),el("p","Which last name will they have?"));
+names.forEach(n=>{const b=el("button",first+" "+n);b.onclick=()=>{set(n);pop.close();};pop.append(b);});
+pop.showModal();}
+if(player)seen.set(player,count());
+document.addEventListener("click",()=>{if(player&&!seen.has(player))seen.set(player,count());},true);
+})();
+</script>
+<meta name="lp-build" content="9">
 <script>
 (function(){
 const BUILD=Number(document.querySelector('meta[name="lp-build"]').content);
