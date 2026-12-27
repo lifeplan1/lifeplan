@@ -2880,7 +2880,8 @@ const el=(t,x)=>{const n=document.createElement(t);n.textContent=x;return n;};
 pop.replaceChildren(el("h2","Just married!"),el("p","Which last name will you use?"));
 const options=[["Keep "+mine,mine],["Take "+theirs,theirs]];
 if(mine!==theirs&&!mine.includes("-")&&!theirs.includes("-"))options.push(["Combine: "+mine+"-"+theirs,mine+"-"+theirs]);
-options.forEach(([label,last])=>{const b=el("button",label);b.onclick=()=>{player.surname=last;player.name=first+" "+last;addEvent("You are now known as "+player.name+".");updateAll();saveGame();pop.close();};pop.append(b);});
+options.push([p.name.split(" ")[0]+" takes "+mine,mine,true]);
+options.forEach(([label,last,partnerTakes])=>{const b=el("button",label);b.onclick=()=>{player.surname=last;player.name=first+" "+last;if(partnerTakes||last!==mine)p.name=p.name.split(" ")[0]+" "+last;addEvent("You are now known as "+player.name+".");updateAll();saveGame();pop.close();};pop.append(b);});
 pop.showModal();}
 </script>
 <script>
@@ -2907,7 +2908,65 @@ if(player)seen.set(player,count());
 document.addEventListener("click",()=>{if(player&&!seen.has(player))seen.set(player,count());},true);
 })();
 </script>
-<meta name="lp-build" content="9">
+<style>
+.panel{border-radius:14px!important;font-variant-numeric:tabular-nums}
+.panel>h2:first-child{padding-bottom:10px;border-bottom:1px solid var(--line)}
+.panel button{min-height:42px!important}
+.row button{margin:2px!important}
+.fold>h2{cursor:pointer;display:flex;justify-content:space-between}.fold>h2::after{content:"–"}
+.fold.shut>h2::after{content:"+"}.fold.shut>h2{border:0;margin:0!important;padding:0!important}.fold.shut>:not(h2){display:none!important}
+#escMap{grid-template-columns:repeat(5,minmax(0,58px))!important;gap:6px!important}
+#escMap button{height:56px;min-width:0;margin:0!important;padding:0!important;width:100%!important;font-size:1.6rem!important;border-radius:10px!important}
+#escMap .red{background:#8c2f3b!important}#escMap .go{border:2px solid var(--accent)!important}#escMap button:disabled{opacity:1}
+</style>
+<script>
+(function(){
+const el=(t,x)=>{const n=document.createElement(t);n.textContent=x;return n;};
+// Easier escape: 5x5, two guards, 30 moves, tap a square to move
+window.startEscapeChallenge=function(){
+if(!player||((player.incarcerationYears||0)<=0&&!player.lifeSentence)||player.escapeAttemptedYear===player.age)return;
+player.escapeAttemptedYear=player.age;saveGame();
+let x=0,y=4,key=false,moves=30,over=false;const kx=Math.floor(Math.random()*5),pop=$("lpPop");
+const guards=[{x:2,y:1,d:1},{x:2,y:3,d:-1}];
+const seen=()=>guards.some(g=>g.y===y&&(g.x===x||g.x+g.d===x));
+function end(won){over=true;let text;
+if(won){player.incarcerationYears=0;player.incarcerationType=null;player.lifeSentence=false;player.reputation=Math.max(0,player.reputation-18);text="🎉 You slipped past the guards and escaped.";}
+else{if(!player.lifeSentence)player.incarcerationYears+=2;player.caughtCrimeCount=(player.caughtCrimeCount||0)+1;player.reputation=Math.max(0,player.reputation-8);text="The escape failed. Your sentence has been extended where possible.";}
+addEvent(text);updateAll();saveGame();const ok=el("button","Continue");ok.onclick=()=>pop.close();pop.replaceChildren(el("p",text),ok);}
+function step(nx,ny){x=nx;y=ny;moves--;if(seen())return end(false);
+guards.forEach(g=>{if(g.x+g.d<0||g.x+g.d>4)g.d*=-1;g.x+=g.d;});
+if(seen())return end(false);if(x===kx&&y===2)key=true;if(key&&x===4&&y===0)return end(true);if(moves<=0)return end(false);draw();}
+function draw(){const map=el("div","");map.id="escMap";
+for(let r=0;r<5;r++)for(let c=0;c<5;c++){const g=guards.find(g=>g.x===c&&g.y===r),me=c===x&&r===y,near=Math.abs(c-x)+Math.abs(r-y)<=1;
+const t=el("button",me?"🏃":g?(g.d>0?"👮›":"‹👮"):!key&&c===kx&&r===2?"🔑":c===4&&r===0?"🚪":"");
+t.setAttribute("aria-label","Row "+(r+1)+" column "+(c+1));
+if(g||guards.some(q=>q.y===r&&q.x+q.d===c))t.classList.add("red");
+if(near)t.classList.add("go");t.disabled=!near;t.onclick=()=>step(c,r);map.append(t);}
+pop.replaceChildren(el("h2",key?"Reach the door 🚪":"Grab the key 🔑"),el("p","Tap a green square to move, or yourself to wait. Avoid red. Moves: "+moves),map);}
+pop.addEventListener("close",()=>{if(!over){over=true;end(false);}},{once:true});
+draw();pop.showModal();};
+// Investments
+const FUNDS={bond:["Government bond",.02,.01],index:["Index fund",.05,.12],property:["Property fund",.05,.09],shares:["Company shares",.07,.25],startup:["Start-up",.06,.7],crypto:["Crypto coin",.04,.9]};
+const box=el("div","");box.className="panel";$("bank").append(box);
+function draw(){if(!player)return;const p=player.portfolio=player.portfolio||{};
+const total=Object.values(p).reduce((a,h)=>a+h.value,0),cost=Object.values(p).reduce((a,h)=>a+h.cost,0);
+box.replaceChildren(el("h2","Investments"),el("p","Worth "+moneyText(total)+" | "+(total>=cost?"Up ":"Down ")+moneyText(Math.abs(total-cost))+". Values change each birthday. Age 18+."));
+for(const [id,[name,avg,risk]] of Object.entries(FUNDS)){const h=p[id],row=el("div","");row.className="row";
+const info=el("div",name+" ("+(risk<.05?"low":risk<.2?"medium":"high")+" risk)"),sub=el("small",h?"Worth "+moneyText(h.value)+(h.last!==undefined?", last year "+h.last+"%":""):"Not owned");info.append(el("br",""),sub);
+const btns=el("div","");const add=(t,off,fn)=>{const b=el("button",t);b.type="button";b.disabled=off;b.onclick=()=>{fn();updateAll();saveGame();};btns.append(b);};
+[500,5000].forEach(n=>add("+£"+n.toLocaleString(),player.age<18||player.money<n,()=>{player.money-=n;const o=p[id]||{value:0,cost:0};o.value+=n;o.cost+=n;p[id]=o;}));
+if(h)add("Sell",false,()=>{player.money+=h.value;delete p[id];});
+row.append(info,btns);box.append(row);}}
+const base=window.updateAll;
+window.updateAll=function(){if(player){if(player.investAge===undefined||player.age<player.investAge)player.investAge=player.age;
+while(player.investAge<player.age){player.investAge++;for(const [id,h] of Object.entries(player.portfolio||{})){const [,avg,risk]=FUNDS[id];const r=Math.max(-.8,avg+(Math.random()*2-1)*risk);h.value=Math.round(h.value*(1+r));h.last=Math.round(r*100);}}}
+base.apply(this,arguments);draw();};
+// Cleaner screens: long panels fold away
+document.querySelectorAll(".panel>h2:first-child").forEach(h=>{const t=h.textContent;if(!["Saved lives","Cloud save","Adoption"].includes(t))return;const panel=h.parentElement;panel.classList.add("fold","shut");panel.addEventListener("click",e=>{if(e.target.tagName==="H2")panel.classList.toggle("shut");});});
+if(player)updateAll();
+})();
+</script>
+<meta name="lp-build" content="10">
 <script>
 (function(){
 const BUILD=Number(document.querySelector('meta[name="lp-build"]').content);
