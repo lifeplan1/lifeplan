@@ -3662,6 +3662,8 @@ html body #game nav.open{display:block!important;position:fixed!important;left:0
 html body #game #bxNav button#ageButton{width:84px!important;min-width:84px!important;max-width:84px!important;height:84px!important}
 #game{margin-top:0!important;padding-top:0!important}#bxTop{margin-top:0!important}
 body:has(#game:not(.hidden)){padding-top:0!important;margin:0!important}
+html body #game .lgrid .lcard button.do{flex:1 1 auto!important;width:auto!important;min-width:0}
+html body #game .lgrid .lcard button.fav{flex:0 0 48px!important;width:48px!important;text-align:center!important}
 #events .yr{color:var(--navy);font-weight:700;margin:18px 0 4px}#events p{margin:2px 0;color:var(--muted);font-size:1.02rem}
 </style>
 <script>
@@ -3693,7 +3695,39 @@ const base=window.updateAll;window.updateAll=function(){base.apply(this,argument
 if(player)updateAll();
 })();
 </script>
-<meta name="lp-build" content="24">
+<style>
+html body.dark[class]{--bg:#11151c;--card:#1a212b;--line:#2b3441;--text:#e8edf4;--muted:#9eabbd;--navy:#10375c;background:#11151c!important}
+html body.dark #bxBottom,html body.dark #game nav.open,html body.dark dialog,html body.dark #lpRes{background:#1a212b!important;color:#e8edf4!important}
+html body.dark #bxTop .who{background:#1a212b;color:#e8edf4}
+html body.dark #game button,html body.dark #creation button,html body.dark dialog button{background:#1a212b!important;color:#cfe4ff!important;border-color:#2b3441!important}
+html body.dark #game #bxNav button,html body.dark #game #bxTop button{background:transparent!important;color:#fff!important}
+html body.dark #game #bxNav #ageButton{background:var(--accent)!important}
+html body.dark input,html body.dark select,html body.dark textarea{background:#0f141b!important;color:#e8edf4!important}
+html body.dark #game .panel{border-bottom-color:#080a0e!important}
+html body.dark #bxStats i{background:#2b3441}
+html body.dark #events .yr{color:#7cbcf5}
+</style>
+<script>
+(function(){
+const mode=document.createElement("button");mode.type="button";mode.style.marginLeft="auto";
+const set=dark=>{document.body.classList.toggle("dark",dark);mode.textContent=dark?"☀️ Light":"🌙 Dark";};
+let saved=false;try{saved=localStorage.getItem("lpDark")==="1";}catch(e){}
+set(saved);
+mode.onclick=e=>{e.stopPropagation();const dark=!document.body.classList.contains("dark");set(dark);try{localStorage.setItem("lpDark",dark?"1":"0");}catch(err){}};
+$("bxTop").firstElementChild.style.marginLeft="";$("bxTop").firstElementChild.append(mode);
+// after an activity, go back to Home and show the newest diary entry
+let before=null;
+const diary=()=>player?player.events.join("|"):"";
+function goHome(){if(before===null||diary()===before)return;before=null;
+const b=document.querySelector('nav [data-tab="home"]');if(b)b.click();
+setTimeout(()=>scrollTo(0,document.body.scrollHeight),50);}
+window.addEventListener("click",e=>{const b=e.target.closest("button");if(!player||!b)return;
+if(b.closest("#game .tab")&&!b.closest("#home,#extras,dialog")){before=diary();setTimeout(goHome,120);}
+else if(b.closest("#bxNav,#bxTop,nav"))before=null;},true);
+document.addEventListener("close",()=>setTimeout(goHome,60),true);
+})();
+</script>
+<meta name="lp-build" content="26">
 <script>
 (function(){
 const BUILD=Number(document.querySelector('meta[name="lp-build"]').content);
