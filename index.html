@@ -2566,7 +2566,7 @@ const act={
 stadium(c){const n=c.stadium*12000;if(c.stadium<10&&spend(c,n)){c.stadium++;done("Stadium expanded to "+cap(c)+" seats.");}},
 vip(c){const n=(c.vip+1)*15000;if(c.vip<3&&spend(c,n)){c.vip++;done("New VIP area opened.");}},
 training(c){const n=c.training*8000;if(c.training<5&&spend(c,n)){c.training++;done("Training ground upgraded.");}},
-invest(c){if(player.money<5000)return alert("You need £5,000.");player.money-=5000;c.funds+=5000;done("You invested £5,000 in the club.");},
+invest(c){const n=Math.min(+($("footballClub").querySelector("[data-inv]").value),Math.floor(player.money));if(n<1)return alert("Move the slider to choose an amount.");player.money-=n;c.funds+=n;done("You invested "+gbp(n)+" in the club.");},
 loan(c){if(c.debt>=50000)return alert("The bank will not lend more until you repay some.");c.debt+=10000;c.funds+=10000;done("The club borrowed £10,000.");},
 repay(c){const n=Math.min(c.debt,5000);if(n&&spend(c,n)){c.debt-=n;done("Repaid "+gbp(n)+" of club debt.");}},
 price(c,v){c.ticket=+v;done();},
@@ -2603,7 +2603,7 @@ const b=(a,t,v="")=>`<button type="button" data-a="${a}" data-v="${v}">${t}</but
 sum.innerHTML=`<h3 style="border-left:6px solid ${safeText(c.colour)};padding-left:10px">${safeText(c.name)}</h3><h4>Money</h4><div class="stats">${stat("Club funds",gbp(c.funds))}${stat("Debt",gbp(c.debt))}${stat("Yearly wages",gbp(wages(c)))}${stat("Last gate income",c.last?gbp(c.last.gate):"None yet")}</div><h4>Performance</h4><div class="stats">${stat("Division",safeText(c.division))}${stat("Points (30 to go up)",c.points)}${stat("Trophies",c.trophies)}${stat("Reputation",c.reputation+"/100")}${stat("Fan happiness",c.fans+"%")}${stat("Capacity",cap(c))}</div>`;
 box.innerHTML=`<div class="acts">${b("season",c.lastAge===player.age?"Season played: age up":"Play league season")}${b("sponsorOld","Sign sponsorship")}</div>
 <h4>Stadium and tickets</h4><label>Ticket price <select data-price>${[5,10,15,20,25].map(p=>`<option value="${p}" ${p===c.ticket?"selected":""}>£${p}</option>`).join("")}</select></label><div class="acts">${c.stadium<10?b("stadium","Add 300 seats: "+gbp(c.stadium*12000)):""}${c.vip<3?b("vip","VIP area "+(c.vip+1)+": "+gbp((c.vip+1)*15000)):""}${c.training<5?b("training","Upgrade training: "+gbp(c.training*8000)):""}</div>
-<h4>Finance</h4><div class="acts">${b("invest","Invest £5,000 of your money")}${b("loan","Borrow £10,000 (8% a season)")}${c.debt?b("repay","Repay up to £5,000"):""}</div>
+<h4>Finance</h4><div class="acts"><label>Your money into the club: <output>£0</output><input type="range" data-inv min="0" max="${Math.floor(player.money)}" value="0" oninput="this.previousElementSibling.textContent=moneyText(+this.value)" style="width:100%"></label>${b("invest","Invest in the club")}${b("loan","Borrow £10,000 (8% a season)")}${c.debt?b("repay","Repay up to £5,000"):""}</div>
 <h4>Manager: ${c.manager?safeText(c.manager)+", "+c.style.toLowerCase():"vacant"}</h4><div class="acts">${c.manager?b("sack","Sack manager: £1,500"):Object.keys(STYLE).map(s=>b("boss",s+" manager: "+gbp(BOSS[s]),s)).join("")}</div>`;
 sq.innerHTML="<h3>Squad</h3>"+c.players.map((p,i)=>`<div class="row"><span>${safeText(p.name)}<br><small>Rating ${p.rating}, ${gbp(p.wage)} a year</small></span>${b("sell","Sell",i)}</div>`).join("")+`<h3>Transfer market</h3><div class="acts">${b("scout","Scout players: £2,000")}</div>`+c.market.map((p,i)=>`<div class="row"><span>${safeText(p.name)}<br><small>Rating ${p.rating}, fee ${gbp(p.fee)}</small></span>${b("buy","Make offer",i)}</div>`).join("");
 };
@@ -2961,7 +2961,8 @@ box.replaceChildren(el("h2","Investments"),el("p","Worth "+moneyText(total)+" | 
 for(const [id,[name,avg,risk]] of Object.entries(FUNDS)){const h=p[id],row=el("div","");row.className="row";
 const info=el("div",name+" ("+(risk<.05?"low":risk<.2?"medium":"high")+" risk)"),sub=el("small",h?"Worth "+moneyText(h.value)+(h.last!==undefined?", last year "+h.last+"%":""):"Not owned");info.append(el("br",""),sub);
 const btns=el("div","");const add=(t,off,fn)=>{const b=el("button",t);b.type="button";b.disabled=off;b.onclick=()=>{fn();updateAll();saveGame();};btns.append(b);};
-[500,5000].forEach(n=>add("+£"+n.toLocaleString(),player.age<18||player.money<n,()=>{player.money-=n;const o=p[id]||{value:0,cost:0};o.value+=n;o.cost+=n;p[id]=o;}));
+const r=el("input","");r.type="range";r.min=0;r.max=Math.floor(player.money);r.value=0;r.style.width="100%";const amt=el("small","£0 of "+moneyText(player.money));r.oninput=()=>amt.textContent=moneyText(+r.value)+" of "+moneyText(player.money);btns.append(amt,r);
+add("Invest",player.age<18||player.money<1,()=>{const n=Math.min(+r.value,Math.floor(player.money));if(n<1)return alert("Move the slider to choose an amount.");player.money-=n;const o=p[id]||{value:0,cost:0};o.value+=n;o.cost+=n;p[id]=o;});
 if(h)add("Sell",false,()=>{player.money+=h.value;delete p[id];});
 row.append(info,btns);box.append(row);}}
 const base=window.updateAll;
@@ -3518,7 +3519,56 @@ const base=window.updateAll;window.updateAll=function(){base.apply(this,argument
 if(player)updateAll();
 })();
 </script>
-<meta name="lp-build" content="21">
+<script>
+(function(){
+const el=(t,x)=>{const n=document.createElement(t);n.textContent=x||"";return n;};
+const cl=v=>Math.max(0,Math.min(100,v)),pick=a=>a[Math.floor(Math.random()*a.length)],gbp=n=>moneyText(n);
+const stat=(k,v)=>player[k]=cl((player[k]??(k==="fame"?0:50))+v);
+const once=k=>(player.z||(player.z={}))[k]===player.age,use=k=>player.z[k]=player.age;
+const panel=(tab,t)=>{const d=el("div");d.className="panel";$(tab).append(d);d.t=t;return d;};
+const fill=(p,...k)=>p.replaceChildren(el("h2",p.t),...k);
+const btn=(t,off,fn)=>{const b=el("button",t);b.type="button";b.disabled=!!off;b.onclick=()=>{fn();updateAll();saveGame();};return b;};
+function screen(id,label,near){const t=el("div");t.className="tab";t.id=id;$("home").parentElement.append(t);const b=el("button",label);b.type="button";b.dataset.tab=id;
+document.querySelector('nav [data-tab="'+near+'"]').after(b);b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===t));scrollTo(0,0);};}
+screen("stars","Stars and Royalty","policeCareer");screen("zoo","Zoo","property");
+// bank deposit slider
+const slide=el("input");slide.type="range";slide.min=0;slide.step=1;slide.style.width="100%";const shown=el("p");
+$("bankAmount").before(shown,slide);slide.oninput=()=>{$("bankAmount").value=slide.value;shown.textContent="Deposit slider: "+gbp(+slide.value);};
+const careers=panel("stars","🌟 Star careers"),royal=panel("stars","👑 Royalty"),jail=panel("crime","⛓️ Prison life"),zoo=panel("zoo","🦁 Your zoo"),time=panel("extras","⏳ Time machine"),god=panel("extras","🛠️ God mode"),society=panel("social","🕯️ Secret society");
+// name: stat needed, minimum, age, titles, pay per rank
+const C={Actor:["looks",40,16,["Extra","Supporting role","Lead","Movie star","Award winner"],9000],Model:["looks",65,18,["Catalogue model","Runway model","Cover star","Supermodel"],12000],Astronaut:["intelligence",75,25,["Trainee","Crew member","Spacewalker","Commander"],20000],"Film director":["intelligence",55,21,["Runner","Short films","Feature director","Blockbuster maker","Award winner"],15000],"Secret agent":["health",70,21,["Recruit","Field agent","Senior agent","Spymaster"],18000]};
+const ANIMALS=[["Meerkats",8000,1500],["Penguins",25000,4500],["Giraffes",60000,11000],["Elephants",120000,22000],["Pandas",250000,50000]];
+function draw(){const a=player.age,s=player.star;
+fill(careers,...(s?[el("p",s.name+": "+C[s.name][3][s.rank]+" · "+gbp(C[s.name][4]*(s.rank+1))+" a year"),
+btn(s.name==="Actor"?"Audition":"Take on a big assignment",once("gig"),()=>{use("gig");const c=C[s.name];if(Math.random()<.3+(player[c[0]]||0)/250){s.rank=Math.min(c[3].length-1,s.rank+1);stat("fame",s.name==="Secret agent"?0:10);addEvent("Career step: "+c[3][s.rank]+".");}else{stat("happiness",-5);addEvent("Your "+s.name.toLowerCase()+" attempt did not work out.");}}),
+btn("Leave this career",false,()=>player.star=null)]
+:Object.entries(C).map(([n,[k,min,age]])=>btn(n+" (age "+age+", "+k+" "+min+")",a<age||(player[k]||0)<min,()=>{player.star={name:n,rank:0};addEvent("You started as: "+C[n][3][0]+".");}))));
+fill(royal,...(player.royal?[el("p","You are "+player.royal+". Allowance: £60,000 a year."),btn("Carry out a royal visit",once("visit"),()=>{use("visit");stat("reputation",8);stat("fame",5);addEvent("Your royal visit was a success.");}),btn("Throw a palace party",once("party"),()=>{use("party");const bad=Math.random()<.3;stat("reputation",bad?-20:4);stat("happiness",15);addEvent(bad?"The palace party caused a royal scandal.":"The palace party was a triumph.");})]:[el("p","A very rare royal birth or marriage can happen. Fame improves the odds of a royal marriage.")]));
+const inside=(player.incarcerationYears||0)>0||player.lifeSentence;jail.hidden=!inside;
+if(inside)fill(jail,el("p","Gang: "+(player.gang||"none")+" · Behaviour "+(player.behaviour||0)+"/5"),
+btn("Work in the prison kitchen",once("pj"),()=>{use("pj");player.money+=150;player.behaviour=Math.min(5,(player.behaviour||0)+1);if(player.behaviour===5&&!player.lifeSentence){player.incarcerationYears=Math.max(0,player.incarcerationYears-2);player.behaviour=0;addEvent("Good behaviour cut two years off your sentence.");}else addEvent("You did a shift in the kitchen.");}),
+btn("Have a visitor",once("pv"),()=>{use("pv");stat("happiness",10);addEvent("A visitor cheered you up.");}),
+btn(player.gang?"Leave the gang":"Join a prison gang",once("pg"),()=>{use("pg");if(player.gang){player.gang=null;stat("health",-10);addEvent("Leaving the gang earned you a few bruises.");}else{player.gang=pick(["The Yard Crew","B-Wing Boys"]);player.behaviour=0;stat("popularity",8);addEvent("You joined "+player.gang+".");}}));
+const z=player.zoo;
+fill(zoo,...(!z?[el("p","Open a zoo from age 18."),btn("Buy a zoo: £100,000",a<18||player.money<1e5,()=>{player.money-=1e5;player.zoo={animals:[],keepers:1};addEvent("You opened a zoo.");})]
+:[el("p","Animals: "+(z.animals.join(", ")||"none")+" · Keepers: "+z.keepers+" (each looks after 2)"),...ANIMALS.map(([n,c])=>btn((z.animals.includes(n)?"✅ ":"")+n+": "+gbp(c),z.animals.includes(n)||player.money<c,()=>{player.money-=c;z.animals.push(n);addEvent(n+" arrived at your zoo.");})),btn("Hire a keeper: £5,000",player.money<5000,()=>{player.money-=5000;z.keepers++;}),
+...["Sloth","Red panda","Capybara"].map(n=>btn("Exotic pet "+n.toLowerCase()+": £3,000",player.money<3000||a<18,()=>{player.money-=3000;player.pet={kind:n.toLowerCase(),name:n,born:a};addEvent("You adopted a "+n.toLowerCase()+" as a pet.");}))]));
+fill(time,el("p","Undo your last birthday, once per life."),btn("Go back one year",player.rewound||!player.past,()=>{player=JSON.parse(player.past);player.rewound=true;addEvent("You travelled back one year.");}));
+const toggle=btn(player.god?"God mode is on":"Turn on God mode",player.god,()=>player.god=true);
+fill(god,el("p","Set your own stats. Fun, but it is cheating."),toggle,...(player.god?["health","happiness","intelligence","looks"].map(k=>{const l=el("label",k+" "+(player[k]??50)),r=el("input");r.type="range";r.max=100;r.value=player[k]??50;r.style.width="100%";r.onchange=()=>{player[k]=+r.value;updateAll();saveGame();};l.append(r);return l;}):[]));
+const m=player.society;
+fill(society,...(m?[el("p",m.name+": "+m.members+" members"),btn("Recruit members",once("rec2"),()=>{use("rec2");const n=Math.floor(Math.random()*15)+1;m.members+=n;addEvent(n+" people joined "+m.name+".");}),btn("Hold a fundraiser",once("fund"),()=>{use("fund");player.money+=m.members*20;addEvent("The fundraiser made "+gbp(m.members*20)+".");})]:[btn("Start a secret society: £1,000",a<18||player.money<1000,()=>{player.money-=1000;player.society={name:"The "+pick(["Owl","Lantern","Silver Key"])+" Society",members:3};})]));
+slide.max=Math.max(0,Math.floor(player.money));}
+function birthday(){const s=player.star;if(s){player.money+=C[s.name][4]*(s.rank+1);if(s.name!=="Secret agent")stat("fame",s.rank);}
+if(!player.royal&&((player.age<=1&&Math.random()<.01)||(player.age>=20&&(player.fame||0)>=60&&Math.random()<.08))){player.royal=player.age<=1?"born royal":"married into royalty";stat("fame",40);addEvent("👑 You are now royalty: "+player.royal+".");}
+if(player.royal)player.money+=60000;
+const z=player.zoo;if(z){const cared=z.animals.slice(0,z.keepers*2);const net=cared.reduce((n,x)=>n+ANIMALS.find(q=>q[0]===x)[2],0)-z.keepers*3000;player.money=Math.max(0,player.money+net);addEvent("Your zoo "+(net<0?"lost ":"made ")+gbp(Math.abs(net))+".");}}
+const base=window.updateAll;window.updateAll=function(){if(player){if(player.p3Age===undefined||player.age<player.p3Age)player.p3Age=player.age;if(player.age>player.p3Age){player.p3Age=player.age;birthday();}}base.apply(this,arguments);if(player)draw();};
+document.addEventListener("click",e=>{if(player&&e.target===$("ageButton")&&!player.rewound){delete player.past;player.past=JSON.stringify(player);}},true);
+if(player)updateAll();
+})();
+</script>
+<meta name="lp-build" content="22">
 <script>
 (function(){
 const BUILD=Number(document.querySelector('meta[name="lp-build"]').content);
