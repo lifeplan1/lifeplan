@@ -3010,7 +3010,7 @@ const news=player.events.filter(m=>!was.events.includes(m));
 const changes=Object.keys(NAMES).map(k=>[k,(Number(player[k])||0)-was[k]]).filter(c=>c[1]);
 if(!news.length&&!changes.length)return;
 const caught=(player.caughtCrimeCount||0)>was.caught||(player.incarcerationYears||0)>was.jail;
-const score=changes.reduce((s,[k,d])=>s+(k==="money"?0:d),0)||(changes.find(c=>c[0]==="money")||[0,0])[1];
+const score=changes.reduce((s,[k,d])=>s+(k==="money"?0:d),0)||Math.max(0,(changes.find(c=>c[0]==="money")||[0,0])[1]);
 let mood=score>0?"good":score<0?"bad":"",icon=mood==="good"?"🎉":mood==="bad"?"😬":"👍",title=mood==="good"?"Good move!":mood==="bad"?"That hurt":"Done";
 if(crime){mood=caught?"bad":"good";icon=caught?"🚓":"💰";title=caught?"Busted!":"You got away with it";}
 if(birthday){mood="good";icon="🎂";title="You are now "+player.age;}
@@ -3568,7 +3568,132 @@ document.addEventListener("click",e=>{if(player&&e.target===$("ageButton")&&!pla
 if(player)updateAll();
 })();
 </script>
-<meta name="lp-build" content="22">
+<script>
+(function(){
+const el=(t,x)=>{const n=document.createElement(t);n.textContent=x||"";return n;};
+const cl=v=>Math.max(0,Math.min(100,v)),rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[rnd(0,a.length-1)],gbp=n=>moneyText(Math.round(n));
+const stat=(k,v)=>player[k]=cl((player[k]??(k==="fame"?0:50))+v);
+const once=k=>(player.q||(player.q={}))[k]===player.age,use=k=>player.q[k]=player.age;
+const panel=(tab,t)=>{const d=el("div");d.className="panel";$(tab).append(d);d.t=t;return d;};
+const fill=(p,...k)=>p.replaceChildren(el("h2",p.t),...k);
+const btn=(t,off,fn)=>{const b=el("button",t);b.type="button";b.disabled=!!off;b.onclick=()=>{fn();updateAll();saveGame();};return b;};
+// money slider, capped at the cash you have
+function slider(label,min,fn){const box=el("div"),r=el("input"),o=el("p"),max=Math.max(0,Math.floor(player.money));r.type="range";r.min=0;r.max=max;r.value=0;r.style.width="100%";
+r.oninput=()=>o.textContent=label+": "+gbp(+r.value)+" of "+gbp(max);r.oninput();
+box.append(o,r,btn(label+(min?" (at least "+gbp(min)+")":""),max<Math.max(1,min),()=>{const n=Math.min(+r.value,Math.floor(player.money));if(n<Math.max(1,min))return alert("Move the slider to at least "+gbp(Math.max(1,min))+".");player.money-=n;fn(n);}));return box;}
+function screen(id,label,group,after){const t=el("div");t.className="tab";t.id=id;$("home").parentElement.append(t);const b=el("button",label);b.type="button";b.dataset.tab=id;
+if(after)document.querySelector('nav [data-tab="'+after+'"]').after(b);else group.append(b);
+b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===t));$("menuToggle").nextElementSibling?.classList.remove("open");scrollTo(0,0);};return b;}
+const group=el("div");group.className="nav-group";const head=el("button","Business empire");head.type="button";head.className="nav-label";group.append(head);
+head.onclick=()=>{const open=!group.classList.contains("open-group");document.querySelectorAll("nav .nav-group").forEach(g=>g.classList.remove("open-group"));group.classList.toggle("open-group",open);};
+document.querySelector("nav").append(group);
+// id, name, entry cost, average return, swing, yearly action
+const B=[["mall","Shopping malls",250000,.1,.12,"Run a big sale"],["tv","TV networks",500000,.11,.25,"Launch a new show"],["estate","Real estate development",150000,.12,.22,"Start a new project"],["air","Airlines",1000000,.13,.35,"Open a new route"],["parks","Theme parks",750000,.12,.2,"Build a new ride"],["trade","Global trading and shipping",100000,.14,.45,"Send a cargo ship"]];
+const lux=(screen("lux","Luxury lifestyle",group),panel("lux","💎 Luxury lifestyle"));
+const order=["mall","tv","estate","air","gov","parks","trade"],pages={};
+order.forEach(id=>{if(id==="gov"){screen("gov","Government leadership",null,"politicsCareer");return;}const b=B.find(b=>b[0]===id);screen(id,b[1],group);pages[id]=panel(id,b[1]);});
+const gov=panel("gov","🏛️ Government leadership");
+screen("app","Dating app",null,"dating");const app=panel("app","💘 Dating app");
+const LUX=[["Designer wardrobe",10000,1000],["Supercar",150000,8000],["Mega yacht",2000000,90000],["Private jet",5000000,200000],["Private island",12000000,300000],["Fine art collection",800000,0]];
+const RANK=["Councillor","Mayor","Member of Parliament","Minister","National leader"];
+const NAMES={Women:["Amara","Sophie","Priya","Elena","Grace","Yasmin"],Men:["Daniel","Kofi","Ravi","Lucas","Owen","Omar"]};
+function profile(pref){const g=pref==="Everyone"?pick(["Women","Men"]):pref;return{name:pick(NAMES[g])+" "+pick(["Hart","Khan","Silva","Reed","Okoro","Walsh"]),age:Math.max(18,player.age+rnd(-4,4)),gender:g==="Men"?"Male":"Female",likes:pick(["travel","football","cooking","music","films","dogs"]),relationship:40,chat:[]};}
+function draw(){const a=player.age,biz=player.biz||(player.biz={}),d=player.app||(player.app={pref:"Everyone",matches:[]});
+group.hidden=a<18;
+const own=player.luxury||[];
+fill(lux,el("p","Luxuries raise happiness and fame, but cost money to keep."),...LUX.map(([n,c,up])=>btn(own.includes(n)?"✅ "+n+" · "+gbp(up)+" a year":n+": "+gbp(c),a<18||own.includes(n)||player.money<c,()=>{player.money-=c;player.luxury=[...own,n];stat("happiness",10);stat("fame",6);addEvent("You bought a "+n.toLowerCase()+".");})),
+...own.map(n=>btn("Sell "+n,false,()=>{player.money+=LUX.find(x=>x[0]===n)[1]*.6;player.luxury=own.filter(x=>x!==n);})));
+B.forEach(([id,name,cost,,,act])=>{const c=biz[id],p=pages[id];
+if(!c)return fill(p,el("p","Start-up cost: at least "+gbp(cost)+". Age 18+. Returns change every year and can be losses."),a<18?el("p",""):slider("Invest and open",cost,n=>{biz[id]={value:n,level:1};addEvent("You opened your "+name.toLowerCase()+" business.");}));
+fill(p,el("p","Worth "+gbp(c.value)+" · Level "+c.level+(c.last!==undefined?" · Last year "+gbp(c.last):"")),slider("Invest more",0,n=>c.value+=n),
+btn(act,once(id),()=>{use(id);if(Math.random()<.65){c.level=Math.min(10,c.level+1);c.value=Math.round(c.value*1.05);addEvent(name+": "+act.toLowerCase()+" was a success.");}else{c.value=Math.round(c.value*.93);addEvent(name+": "+act.toLowerCase()+" flopped.");}}),
+btn("Sell for "+gbp(c.value),false,()=>{player.money+=c.value;delete biz[id];addEvent("You sold your "+name.toLowerCase()+" business.");}));});
+const r=player.office??-1;
+fill(gov,el("p",r<0?"Stand for election from age 25. Campaign money and reputation improve your chances.":"You are "+RANK[r]+"."),
+...(r<4&&a>=25?[once("vote")?el("p","You have stood this year."):slider("Campaign for "+RANK[r+1],1000*(r+2)**3,n=>{use("vote");const chance=Math.min(.85,.2+(player.reputation||0)/250+n/(n+50000*(r+2))*.4);if(Math.random()<chance){player.office=r+1;stat("fame",10);addEvent("You won the election: "+RANK[r+1]+"!");}else addEvent("You lost the election.");})]:[]),
+...(r>=0?[["Fund schools",6,0],["Cut taxes",-2,8],["Build hospitals",7,-2]].map(([t,rep,pop])=>btn(t,once("law"),()=>{use("law");stat("reputation",rep+rnd(-4,4));stat("popularity",pop);addEvent("In office, you chose to: "+t.toLowerCase()+".");})):[]));
+if(a<18)return fill(app,el("p","The dating app is for adults. It unlocks at 18."));
+const sel=el("select");["Women","Men","Everyone"].forEach(x=>sel.append(new Option("Show me: "+x,x)));sel.value=d.pref;sel.onchange=()=>{d.pref=sel.value;saveGame();};
+fill(app,sel,btn("Swipe for a match",(d.swipes?.age===a&&d.swipes.n>=5),()=>{d.swipes=d.swipes?.age===a?{age:a,n:d.swipes.n+1}:{age:a,n:1};if(Math.random()<.3+(player.looks??50)/200){const m=profile(d.pref);d.matches=[m,...d.matches].slice(0,6);alert("It’s a match: "+m.name+"!");}else alert("No match this time.");}),
+...d.matches.map((m,i)=>{const box=el("div");box.className="row";box.style.display="block";
+const say=(you,score)=>btn(you,m.sentAge===a&&m.sent>=3,()=>{m.sent=m.sentAge===a?m.sent+1:1;m.sentAge=a;const good=Math.random()<score;m.relationship=cl(m.relationship+(good?10:-6));m.chat=[...m.chat,"You: "+you,m.name.split(" ")[0]+": "+(good?pick(["Ha, I love that!","Tell me more 😊","Same here!"]):pick(["Oh… okay.","Busy right now.","Hmm."]))].slice(-4);});
+box.append(el("h3",m.name+", "+m.age+" · likes "+m.likes+" · "+m.relationship+"/100"),...m.chat.map(t=>el("p",t)),say("How was your day?",.7),say("I love "+m.likes+" too",.8),say("Send a cheesy joke",.5),
+btn("Go on a date: £60",m.relationship<60||player.money<60||once("date"+i),()=>{use("date"+i);player.money-=60;const good=Math.random()<.8;m.relationship=cl(m.relationship+(good?15:-10));stat("happiness",good?10:-6);addEvent("Your date with "+m.name+(good?" went brilliantly.":" was awkward."));}),
+btn("Make it official",m.relationship<80||!!player.partner,()=>{player.partner={name:m.name,age:m.age,gender:m.gender,relationship:m.relationship};d.matches.splice(i,1);addEvent("You and "+m.name+" are now a couple.");}),
+btn("Unmatch",false,()=>d.matches.splice(i,1)));return box;}));}
+function birthday(){Object.entries(player.biz||{}).forEach(([id,c])=>{const [,name,,avg,swing]=B.find(b=>b[0]===id);const n=Math.round(c.value*(avg+(c.level-1)*.005+(Math.random()*2-1)*swing));if(n>=0)player.money+=n;else c.value=Math.max(0,c.value+n);c.last=n;addEvent(name+(n>=0?" earned ":" lost ")+gbp(Math.abs(n))+".");});
+(player.luxury||[]).forEach(n=>player.money=Math.max(0,player.money-LUX.find(x=>x[0]===n)[2]));
+if(player.office>=0){player.money+=[15000,50000,90000,130000,170000][player.office];if((player.reputation||0)<20){addEvent("A scandal forced you out of office.");delete player.office;}}}
+const base=window.updateAll;window.updateAll=function(){if(player){if(player.eAge===undefined||player.age<player.eAge)player.eAge=player.age;if(player.age>player.eAge){player.eAge=player.age;birthday();}}base.apply(this,arguments);if(player)draw();};
+const pass=window.switchToChild;window.switchToChild=function(i){const old=player;pass(i);if(player!==old){["biz","luxury"].forEach(k=>{if(old[k])player[k]=old[k];});updateAll();saveGame();}};
+if(player)updateAll();
+})();
+</script>
+<style>
+:root{--bg:#fff;--card:#fff;--line:#dde3ec;--text:#26303d;--muted:#6b7686;--accent:#1f9d4c;--navy:#0b4f8a}
+html body,html body[class]{background:#fff!important;color:var(--text)!important;padding:0 0 250px!important}
+html body[class*="t-"]{--bg:#fff;--card:#fff;--line:#dde3ec}
+#menuToggle,#dock,#ageBar,#game>.bx-hide,#game>.stats.bx-hide,body:has(#game:not(.hidden))>header,body:has(#game:not(.hidden)) .ver,body:has(#game:not(.hidden)) h1{display:none!important}
+#game,#creation{max-width:640px!important;margin:0 auto!important}
+#creation{padding:16px}
+#game .tab{padding:8px 12px}
+#game .panel{border:0!important;border-bottom:8px solid #eef1f6!important;border-radius:0!important;margin:0!important;padding:14px 4px!important;box-shadow:none!important}
+#game button,#creation button,dialog button,#lpRes button{background:#fff!important;color:var(--navy)!important;border:1px solid var(--line)!important;font-weight:600!important}
+input,select,textarea{background:#fff!important;color:var(--text)!important}
+#game .panel>button,#game .lgrid button,#game .acts button{display:block!important;width:100%!important;margin:0!important;text-align:left!important;border-width:0 0 1px!important;border-radius:0!important;padding:12px 6px!important}
+#game .lgrid,#game .acts{grid-template-columns:1fr!important;gap:0!important}
+.chips button.sel{background:var(--navy)!important;color:#fff!important}
+dialog,#lpRes{background:#fff!important;color:var(--text)!important}
+#bxTop{position:sticky;top:0;z-index:40;background:var(--navy);color:#fff;padding-top:env(safe-area-inset-top,0px)}
+#bxTop .r{display:flex;align-items:center;gap:12px;padding:10px 12px}
+#bxTop .who{background:#eef1f6;color:var(--text);justify-content:space-between}
+#bxTop b.logo{font-size:1.4rem;letter-spacing:1px}
+#game #bxTop button{background:transparent!important;color:#fff!important;border-color:#fff8!important;margin:0!important}
+#bxBottom{position:fixed;left:0;right:0;bottom:0;z-index:35;max-width:640px;margin:0 auto;background:#fff;padding-bottom:env(safe-area-inset-bottom,0px)}
+#bxNav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--navy);align-items:center;height:80px}
+#game #bxNav button{background:transparent!important;border:0!important;color:#fff!important;margin:0!important;padding:4px!important;font-size:.72rem!important;height:76px;white-space:pre-line}
+#game #bxNav #ageButton{background:var(--accent)!important;border:4px solid #fff!important;border-radius:50%!important;width:84px!important;height:84px!important;min-height:84px!important;justify-self:center;margin-top:-22px!important;font-size:1.15rem!important;line-height:1.1}
+#bxStats{padding:8px 14px;display:grid;gap:5px}
+#bxStats div{display:grid;grid-template-columns:90px 1fr 44px;gap:8px;align-items:center;font-size:.85rem;font-weight:600}
+#bxStats i{height:16px;background:#e3e9f1;display:block}#bxStats s{display:block;height:100%}
+html body #game nav{display:none!important}
+html body #game nav.open{display:block!important;position:fixed!important;left:0;top:0;bottom:0;width:min(330px,88vw)!important;overflow-y:auto;background:#fff!important;z-index:60;box-shadow:0 0 0 100vmax #0007;margin:0!important;border-radius:0!important;box-sizing:border-box}
+#game nav .nav-group button{color:var(--text)!important}
+html body #game #bxNav button#ageButton{width:84px!important;min-width:84px!important;max-width:84px!important;height:84px!important}
+#game{margin-top:0!important;padding-top:0!important}#bxTop{margin-top:0!important}
+body:has(#game:not(.hidden)){padding-top:0!important;margin:0!important}
+#events .yr{color:var(--navy);font-weight:700;margin:18px 0 4px}#events p{margin:2px 0;color:var(--muted);font-size:1.02rem}
+</style>
+<script>
+(function(){
+const el=(t,x)=>{const n=document.createElement(t);n.textContent=x||"";return n;};
+const nav=document.querySelector("nav"),game=$("game"),age=$("ageButton");
+// hide the old stat blocks
+[...game.children].forEach(c=>{if(c!==nav&&!c.classList.contains("tab")&&!c.querySelector(".tab")&&!c.querySelector("nav")&&c.tagName!=="DIALOG")c.classList.add("bx-hide");});
+const go=id=>{const b=nav.querySelector('[data-tab="'+id+'"]');if(b){b.click();scrollTo(0,id==="home"?document.body.scrollHeight:0);}};
+const drawer=group=>{nav.classList.add("open");if(group)nav.querySelectorAll(".nav-group").forEach(g=>g.classList.toggle("open-group",g.firstElementChild.textContent===group));};
+const btn=(t,fn)=>{const b=el("button",t);b.type="button";b.onclick=e=>{e.stopPropagation();fn();};return b;};
+const top=el("div");top.id="bxTop";const r1=el("div"),who=el("div");r1.className="r";who.className="r who";
+const logo=el("b","LIFEPLAN");logo.className="logo";logo.onclick=()=>go("home");
+r1.append(btn("☰",()=>nav.classList.contains("open")?nav.classList.remove("open"):drawer()),logo);top.append(r1,who);game.prepend(top);
+document.addEventListener("click",e=>{if(nav.classList.contains("open")&&!nav.contains(e.target)&&!e.target.closest("#bxNav,#bxTop"))nav.classList.remove("open");});
+const bottom=el("div");bottom.id="bxBottom";const bar=el("div");bar.id="bxNav";const stats=el("div");stats.id="bxStats";
+const first=btn("",()=>go(player.job?"jobs":"school"));
+age.textContent="+\nAge";age.style.whiteSpace="pre-line";
+bar.append(first,btn("💰\nAssets",()=>drawer("Money and business")),age,btn("❤️\nPeople",()=>drawer("People")),btn("⋯\nActivities",()=>go("funZone")));
+bottom.append(bar,stats);game.append(bottom);
+window.renderEvents=function(){const box=$("events");box.replaceChildren();let year;
+[...player.events].reverse().forEach(m=>{const x=m.match(/^Age (\d+) · (.*)$/s),y=x?"Age "+x[1]:year||"Earlier";if(y!==year){year=y;const h=el("div",y);h.className="yr";box.append(h);}box.append(el("p",x?x[2]:m));});};
+function draw(){
+first.textContent=player.job?"💼\nJob":"🎓\nSchool";
+const left=el("div");left.append(el("b",player.name),el("div",player.job||(player.age<5?"Infant":player.age<18?"Student":"Unemployed")));
+const right=el("div");right.style.textAlign="right";const m=el("b",moneyText(player.money));m.style.cssText="color:var(--accent);font-size:1.3rem";right.append(m,el("div","Balance"));who.replaceChildren(left,right);
+stats.replaceChildren(...[["Happiness","happiness"],["Health","health"],["Smarts","intelligence"],["Looks","looks"]].map(([t,k])=>{const v=Math.round(player[k]??50),row=el("div"),i=el("i"),s=el("s");s.style.cssText="width:"+v+"%;background:"+(v>=50?"#1f9d4c":v>=25?"#f59321":"#d93d3d");i.append(s);row.append(el("span",t),i,el("span",v+"%"));return row;}));}
+const base=window.updateAll;window.updateAll=function(){base.apply(this,arguments);if(player){draw();renderEvents();}};
+if(player)updateAll();
+})();
+</script>
+<meta name="lp-build" content="24">
 <script>
 (function(){
 const BUILD=Number(document.querySelector('meta[name="lp-build"]').content);
